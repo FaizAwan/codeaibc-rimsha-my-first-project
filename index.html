@@ -20,6 +20,7 @@
     <nav class="nav" id="mainNav" aria-label="Main navigation">
       <button class="nav-btn active" data-view="dashboard">Dashboard</button>
       <button class="nav-btn" data-view="course">My Course</button>
+      <button class="nav-btn" data-view="mcq">MCQ Practice</button>
       <button class="nav-btn" data-view="solver">AI Math Solver</button>
       <button class="nav-btn" data-view="teacher">Ask Your AI Teacher</button>
       <button class="nav-btn" data-view="progress">Learning Progress</button>
@@ -92,6 +93,73 @@
         <ul id="topicFormulas" class="formulas"></ul>
         <h4>Solved Examples (Step-by-Step)</h4>
         <div id="topicExamples"></div>
+      </div>
+    </section>
+
+    <!-- MCQ PRACTICE VIEW -->
+    <section class="view" id="view-mcq">
+      <div class="card">
+        <h2>MCQ Practice</h2>
+        <p class="hint">Choose your class, chapter and difficulty. Each class has its own separate question bank.</p>
+
+        <div class="grid-2">
+          <div>
+            <div class="field">
+              <label for="mcqClass">Class</label>
+              <select id="mcqClass"></select>
+            </div>
+            <div class="field">
+              <label for="mcqChapter">Chapter</label>
+              <select id="mcqChapter"></select>
+            </div>
+          </div>
+          <div>
+            <p class="field-label">Difficulty</p>
+            <div class="mcq-choice-row">
+              <label class="mcq-radio"><input type="radio" name="mcqDifficulty" value="easy" checked> Easy</label>
+              <label class="mcq-radio"><input type="radio" name="mcqDifficulty" value="medium"> Medium</label>
+              <label class="mcq-radio"><input type="radio" name="mcqDifficulty" value="advanced"> Advanced</label>
+            </div>
+            <p class="field-label">Mode</p>
+            <div class="mcq-choice-row">
+              <label class="mcq-radio"><input type="radio" name="mcqMode" value="practice" checked> Practice (instant feedback)</label>
+              <label class="mcq-radio"><input type="radio" name="mcqMode" value="quiz"> Quiz (score at the end)</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="input-row">
+          <button class="btn primary" id="mcqStartBtn" type="button">Start</button>
+        </div>
+        <p id="mcqError" class="error" hidden></p>
+      </div>
+
+      <div class="card" id="mcqQuiz" hidden>
+        <p class="hint" id="mcqMeta"></p>
+        <p class="hint" id="mcqProgress"></p>
+        <h3 id="mcqQuestion" class="mcq-question"></h3>
+        <div class="mcq-options" id="mcqOptions"></div>
+        <div class="mcq-feedback" id="mcqFeedback" hidden></div>
+        <div class="input-row">
+          <button class="btn primary" id="mcqNextBtn" type="button" hidden>Next Question</button>
+        </div>
+      </div>
+
+      <div class="card" id="mcqResult" hidden>
+        <h2>Your Result</h2>
+        <p class="mcq-score" id="mcqScore"></p>
+        <p class="hint" id="mcqScoreNote"></p>
+        <div class="mcq-review" id="mcqReview"></div>
+        <button class="btn primary" id="mcqRestartBtn" type="button">Try Again</button>
+      </div>
+
+      <div class="card">
+        <h3>Your MCQ Statistics</h3>
+        <div class="grid-3">
+          <div class="stat"><span id="mcqTotal">0</span><small>Questions answered</small></div>
+          <div class="stat"><span id="mcqAccuracy">0%</span><small>Overall accuracy</small></div>
+        </div>
+        <ul id="mcqClassStats" class="list"></ul>
       </div>
     </section>
 
@@ -181,5 +249,7 @@
   <script src="js/solver.js"></script>
   <script src="js/curriculum.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/mcq-bank.js"></script>
+  <script src="js/mcq.js"></script>
 </body>
 </html>
