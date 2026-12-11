@@ -110,6 +110,22 @@ code {
   font-family: Consolas, monospace;
 }
 
+/* Mode selector */
+.mode-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.mode-btn {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--primary-dark);
+  transition: background 0.2s, color 0.2s;
+}
+.mode-btn:hover { background: #eef2ff; }
+.mode-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
 /* Inputs & buttons */
 .input-row { display: flex; gap: 10px; flex-wrap: wrap; }
 input[type="text"] {
@@ -192,7 +208,11 @@ input[type="text"]:focus { outline: 2px solid var(--primary); border-color: tran
 .feedback.good { color: #059669; }
 .feedback.bad { color: var(--warn); }
 
+/* Mistake corrector */
 #mistakeCard { border-left: 4px solid var(--warn); }
+.mistake-text { margin-top: 12px; white-space: pre-wrap; font-size: 0.98rem; }
+.mistake-text.good { color: #059669; font-weight: 600; }
+.mistake-text.bad { color: var(--warn); }
 
 .footer {
   text-align: center;

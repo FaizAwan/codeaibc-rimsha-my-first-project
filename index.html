@@ -32,7 +32,7 @@
       <!-- Free calculator / input -->
       <section class="card input-card">
         <h2>Ask Your Own Problem</h2>
-        <p class="hint">Examples: <code>2+3*4</code>, <code>25% of 80</code>, <code>x^2 - 5x + 6 = 0</code></p>
+        <p class="hint">Examples: <code>2+3*4</code>, <code>25% of 80</code>, <code>2x+5=17</code>, <code>x^2-5x+6=0</code></p>
         <div class="input-row">
           <input type="text" id="problemInput" placeholder="Type a math problem here..." autocomplete="off">
           <button id="solveBtn" class="btn primary">Solve</button>
@@ -40,10 +40,26 @@
         <p id="inputError" class="error" hidden></p>
       </section>
 
+      <!-- Mode selector -->
+      <section class="card">
+        <h2>Learning Mode</h2>
+        <div class="mode-row" id="modeRow">
+          <button class="mode-btn active" data-mode="easy">EASY</button>
+          <button class="mode-btn" data-mode="deep">DEEP</button>
+          <button class="mode-btn" data-mode="short">SHORT</button>
+          <button class="mode-btn" data-mode="exam">EXAM</button>
+          <button class="mode-btn" data-mode="practice">PRACTICE</button>
+          <button class="mode-btn" data-mode="teacher">TEACHER</button>
+          <button class="mode-btn" data-mode="trick">TRICK</button>
+          <button class="mode-btn" data-mode="verify">VERIFY</button>
+        </div>
+        <p id="modeHint" class="hint">EASY: the simplest possible explanation.</p>
+      </section>
+
       <!-- Topic intro -->
       <section class="card" id="topicIntro">
         <h2 id="topicTitle">Welcome!</h2>
-        <p id="topicDesc">Pick a topic from the left to start learning. Each lesson is solved step by step.</p>
+        <p id="topicDesc">Pick a topic from the left to start learning. Each lesson is solved step by step. Mathematics is learned by practice, so try the practice questions too!</p>
       </section>
 
       <!-- Solution output -->
@@ -53,38 +69,54 @@
           <p id="problemText" class="problem-text"></p>
         </div>
 
+        <div class="block" id="blockUnderstanding">
+          <h3>1. Question Understanding</h3>
+          <div id="understandingText"></div>
+        </div>
         <div class="block" id="blockGiven">
-          <h3>1. Given Information</h3>
+          <h3>2. Given Information</h3>
           <div id="givenText"></div>
         </div>
         <div class="block" id="blockFind">
-          <h3>2. What We Need to Find</h3>
+          <h3>3. What We Need to Find</h3>
           <div id="findText"></div>
         </div>
+        <div class="block" id="blockConcept">
+          <h3>4. Mathematical Concept</h3>
+          <div id="conceptText"></div>
+        </div>
         <div class="block" id="blockFormula">
-          <h3>3. Formula</h3>
+          <h3>5. Required Formula</h3>
           <div id="formulaText" class="formula"></div>
         </div>
         <div class="block" id="blockSteps">
-          <h3>4. Step-by-Step Solution</h3>
+          <h3>6. Step-by-Step Solution</h3>
           <ol id="stepsList" class="steps"></ol>
         </div>
         <div class="block urdu" id="blockUrdu">
-          <h3>5. Easy Explanation in Urdu</h3>
+          <h3>7. Easy Explanation in Urdu</h3>
           <div id="urduText"></div>
         </div>
-        <div class="block final" id="blockFinal">
-          <h3>6. Final Answer</h3>
-          <div id="finalText" class="final-answer"></div>
+        <div class="block" id="blockAlt">
+          <h3>8. Alternative Method</h3>
+          <div id="altText"></div>
+        </div>
+        <div class="block trick" id="blockTrick">
+          <h3>9. Shortcut / Trick</h3>
+          <div id="trickText"></div>
+        </div>
+        <div class="block" id="blockVerify">
+          <h3>10. Answer Verification</h3>
+          <div id="verifyText"></div>
           <button id="checkBtn" class="btn ghost">Double-check ✓</button>
           <p id="checkText" class="check-text" hidden></p>
         </div>
-        <div class="block trick" id="blockTrick">
-          <h3>7. Short Trick</h3>
-          <div id="trickText"></div>
+        <div class="block final" id="blockFinal">
+          <h3>11. Final Answer</h3>
+          <div id="finalText" class="final-answer"></div>
         </div>
 
-        <div class="practice">
+        <div class="practice" id="practiceBox">
           <h3>Try It Yourself 🎯</h3>
           <p id="practiceQ"></p>
           <div class="input-row">
@@ -96,9 +128,15 @@
       </section>
 
       <!-- Mistake correction -->
-      <section class="card" id="mistakeCard" hidden>
+      <section class="card" id="mistakeCard">
         <h2>Mistake Corrector</h2>
-        <p id="mistakeText"></p>
+        <p class="hint">Solved the problem yourself? Type your answer and I will check it and explain any mistake.</p>
+        <div class="input-row">
+          <input type="text" id="mistakeQuestion" placeholder="The question (e.g. 2x+5=17)" autocomplete="off">
+          <input type="text" id="mistakeAnswer" placeholder="Your answer (e.g. x=6)" autocomplete="off">
+          <button id="mistakeBtn" class="btn primary">Check my answer</button>
+        </div>
+        <p id="mistakeText" class="mistake-text"></p>
       </section>
     </main>
   </div>
