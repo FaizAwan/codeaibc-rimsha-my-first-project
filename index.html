@@ -108,7 +108,7 @@
     <section class="view" id="view-mcq">
       <div class="card">
         <h2>MCQ Practice</h2>
-        <p class="hint">Choose your class, chapter and difficulty. Each class has its own separate question bank.</p>
+        <p class="hint">Choose your class, chapter and difficulty. Each class has its own separate question bank. In Practice mode, questions load one after another automatically.</p>
 
         <div class="grid-2">
           <div>
@@ -130,7 +130,7 @@
             </div>
             <p class="field-label">Mode</p>
             <div class="mcq-choice-row">
-              <label class="mcq-radio"><input type="radio" name="mcqMode" value="practice" checked> Practice (instant feedback)</label>
+              <label class="mcq-radio"><input type="radio" name="mcqMode" value="practice" checked> Practice (instant feedback, continuous)</label>
               <label class="mcq-radio"><input type="radio" name="mcqMode" value="quiz"> Quiz (score at the end)</label>
             </div>
           </div>
@@ -144,12 +144,19 @@
 
       <div class="card" id="mcqQuiz" hidden>
         <p class="hint" id="mcqMeta"></p>
-        <p class="hint" id="mcqProgress"></p>
+        <div class="mcq-progress-row">
+          <p class="hint" id="mcqProgress"></p>
+          <p class="hint" id="mcqTotalAvailable"></p>
+        </div>
+        <div class="mcq-progress-bar" aria-hidden="true"><div id="mcqProgressFill" class="mcq-progress-fill"></div></div>
         <h3 id="mcqQuestion" class="mcq-question"></h3>
         <div class="mcq-options" id="mcqOptions"></div>
         <div class="mcq-feedback" id="mcqFeedback" hidden></div>
-        <div class="input-row">
+        <div class="mcq-nav-row">
+          <button class="btn ghost" id="mcqPrevBtn" type="button">Previous Question</button>
           <button class="btn primary" id="mcqNextBtn" type="button" hidden>Next Question</button>
+          <button class="btn ghost" id="mcqStopBtn" type="button">Stop Practice</button>
+          <button class="btn ghost" id="mcqQuizRestartBtn" type="button">Restart Practice</button>
         </div>
       </div>
 

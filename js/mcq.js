@@ -4,13 +4,18 @@
   Drives the MCQ Practice view.
   - Reads class / chapter / difficulty / mode from the controls in index.html.
   - Uses MCQ_BANK (js/mcq-bank.js). Questions are never mixed between classes.
-  - Practice mode: instant green/red feedback, correct answer, explanation and steps.
-  - Quiz mode: no feedback until the end, then a score and review.
+  - Practice mode: one question at a time. The chosen answer is checked at once
+    (green = correct, red = wrong), the explanation is shown, and the next
+    question loads automatically after 2 seconds. A Next button is always visible.
+  - Quiz mode: fixed-length set, no feedback until the end, then score and review.
+  - Previous, Restart and Stop controls, progress bar and counters.
+  - Each question accepts only one answer (no multiple selections).
   - Statistics are stored in localStorage under their own key (mcq_stats_v1).
 */
 
 const MCQ_STORE_KEY = "mcq_stats_v1";
 const MCQ_QUIZ_LENGTH = 5;
+const MCQ_AUTO_NEXT_MS = 2000;
 
 const mcqState = {
   classId: null,
@@ -19,8 +24,9 @@ const mcqState = {
   mode: "practice",
   questions: [],
   index: 0,
-  answers: [],   // { chosen, correct, question }
-  answered: false
+  answers: [],   // one entry per question index: { chosen, correct, question }
+  answered: false,
+  timer: null
 };
 
 const mcqStats = loadMcqStats();
@@ -67,15 +73,23 @@ function difficultyLabel(d) {
   return { easy: "Easy", medium: "Medium", advanced: "Advanced" }[d] || d;
 }
 
+function $m(id) { return document.getElementById(id); }
+
+function clearTimer() {
+  if (mcqState.timer) {
+    clearTimeout(mcqState.timer);
+    mcqState.timer = null;
+  }
+}
+
 /* ---------- Populate class & chapter selectors ---------- */
 function initMcqSelectors() {
-  const classSel = document.getElementById("mcqClass");
-  const chapterSel = document.getElementById("mcqChapter");
+  const classSel = $m("mcqClass");
+  const chapterSel = $m("mcqChapter");
   if (!classSel || !chapterSel) return;
 
   classSel.innerHTML = CLASSES.map((c) => `<option value="${c.id}">${c.name}</option>`).join("");
 
-  // Default to the class chosen on the dashboard, if there is one.
   let startClass = "class9";
   try {
     const saved = JSON.parse(localStorage.getItem("mgp_state_v1") || "{}");
@@ -88,7 +102,7 @@ function initMcqSelectors() {
 }
 
 function fillChapters(classId) {
-  const chapterSel = document.getElementById("mcqChapter");
+  const chapterSel = $m("mcqChapter");
   const chapters = getMcqChapters(classId);
   chapterSel.innerHTML = chapters.length
     ? chapters.map((ch) => `<option value="${ch.id}">${ch.name}</option>`).join("")
@@ -96,7 +110,7 @@ function fillChapters(classId) {
   updateMcqStatsPanel();
 }
 
-/* ---------- Build a quiz / practice set ---------- */
+/* ---------- Build a question set ---------- */
 function buildQuestionSet(classId, chapterId, difficulty, mode) {
   const chapter = getMcqChapters(classId).find((ch) => ch.id === chapterId);
   if (!chapter) return [];
@@ -108,6 +122,7 @@ function buildQuestionSet(classId, chapterId, difficulty, mode) {
     difficulty
   }));
   pool = shuffle(pool);
+  // Practice mode continues through every available question; Quiz mode is fixed length.
   if (mode === "quiz") pool = pool.slice(0, MCQ_QUIZ_LENGTH);
   // Shuffle options per question while tracking the correct answer.
   return pool.map((q) => {
@@ -123,11 +138,12 @@ function buildQuestionSet(classId, chapterId, difficulty, mode) {
 
 /* ---------- Start ---------- */
 function startMcq() {
-  const errorEl = document.getElementById("mcqError");
+  clearTimer();
+  const errorEl = $m("mcqError");
   errorEl.hidden = true;
 
-  const classId = document.getElementById("mcqClass").value;
-  const chapterId = document.getElementById("mcqChapter").value;
+  const classId = $m("mcqClass").value;
+  const chapterId = $m("mcqChapter").value;
   const difficulty = document.querySelector('input[name="mcqDifficulty"]:checked')?.value || "easy";
   const mode = document.querySelector('input[name="mcqMode"]:checked')?.value || "practice";
 
@@ -138,25 +154,52 @@ function startMcq() {
     return;
   }
 
-  Object.assign(mcqState, { classId, chapterId, difficulty, mode, questions, index: 0, answers: [], answered: false });
+  Object.assign(mcqState, {
+    classId, chapterId, difficulty, mode, questions,
+    index: 0, answers: new Array(questions.length).fill(null), answered: false
+  });
 
-  document.getElementById("mcqResult").hidden = true;
-  document.getElementById("mcqQuiz").hidden = false;
+  $m("mcqResult").hidden = true;
+  $m("mcqQuiz").hidden = false;
+  renderQuestion();
+}
+
+/* ---------- Progress & navigation ---------- */
+function updateProgressBar() {
+  const total = mcqState.questions.length;
+  const current = mcqState.index + 1;
+  const pct = total ? Math.round((current / total) * 100) : 0;
+  const bar = $m("mcqProgressFill");
+  if (bar) bar.style.width = pct + "%";
+  const counter = $m("mcqProgress");
+  if (counter) counter.textContent = `Question ${current} of ${total}`;
+  const totalEl = $m("mcqTotalAvailable");
+  if (totalEl) totalEl.textContent = `${total} available in this set`;
+  const prev = $m("mcqPrevBtn");
+  if (prev) prev.disabled = mcqState.index === 0;
+}
+
+function goToQuestion(index) {
+  if (index < 0 || index >= mcqState.questions.length) return;
+  clearTimer();
+  mcqState.index = index;
   renderQuestion();
 }
 
 /* ---------- Render one question ---------- */
 function renderQuestion() {
-  const q = mcqState.questions[mcqState.index];
+  clearTimer();
+  const idx = mcqState.index;
+  const q = mcqState.questions[idx];
+  const prior = mcqState.answers[idx];
   const className = CLASSES.find((c) => c.id === mcqState.classId)?.name || mcqState.classId;
 
-  document.getElementById("mcqMeta").textContent =
+  $m("mcqMeta").textContent =
     `${className} · ${q.chapterName} · ${difficultyLabel(mcqState.difficulty)} · ${mcqState.mode === "quiz" ? "Quiz" : "Practice"}`;
-  document.getElementById("mcqProgress").textContent =
-    `Question ${mcqState.index + 1} of ${mcqState.questions.length}`;
-  document.getElementById("mcqQuestion").textContent = q.q;
+  updateProgressBar();
+  $m("mcqQuestion").textContent = q.q;
 
-  const optionsEl = document.getElementById("mcqOptions");
+  const optionsEl = $m("mcqOptions");
   optionsEl.innerHTML = q.options.map((opt, i) => `
     <button type="button" class="mcq-option" data-index="${i}">
       <span class="mcq-letter">${LETTERS[i]}</span>
@@ -167,69 +210,98 @@ function renderQuestion() {
     btn.addEventListener("click", () => chooseOption(Number(btn.dataset.index)));
   });
 
-  const feedback = document.getElementById("mcqFeedback");
+  const feedback = $m("mcqFeedback");
   feedback.hidden = true;
   feedback.innerHTML = "";
   mcqState.answered = false;
 
-  const nextBtn = document.getElementById("mcqNextBtn");
+  const nextBtn = $m("mcqNextBtn");
   nextBtn.hidden = true;
-  nextBtn.textContent = mcqState.index === mcqState.questions.length - 1 ? "See Result" : "Next Question";
+  nextBtn.textContent = idx === mcqState.questions.length - 1 ? "See Result" : "Next Question";
 
-  document.getElementById("mcqQuiz").scrollIntoView({ behavior: "smooth", block: "start" });
+  // If this question was already answered (came back via Previous), restore the locked state.
+  if (prior) {
+    restoreAnswered(prior);
+  }
+
+  $m("mcqQuiz").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ---------- Answer a question ---------- */
-function chooseOption(chosen) {
-  if (mcqState.answered) return;
-  mcqState.answered = true;
-
-  const q = mcqState.questions[mcqState.index];
-  const isCorrect = chosen === q.answer;
-  mcqState.answers.push({ chosen, correct: q.answer, question: q });
-  recordAnswer(mcqState.classId, isCorrect);
-
+function lockOptions(chosen, correctIndex, mode) {
   const buttons = document.querySelectorAll("#mcqOptions .mcq-option");
   buttons.forEach((btn, i) => {
     btn.disabled = true;
-    if (mcqState.mode === "practice") {
-      if (i === q.answer) btn.classList.add("correct");
-      if (i === chosen && !isCorrect) btn.classList.add("wrong");
+    if (mode === "practice") {
+      if (i === correctIndex) btn.classList.add("correct");
+      if (i === chosen && chosen !== correctIndex) btn.classList.add("wrong");
     } else if (i === chosen) {
       btn.classList.add("selected");
     }
   });
+}
+
+function restoreAnswered(prior) {
+  mcqState.answered = true;
+  const q = mcqState.questions[mcqState.index];
+  lockOptions(prior.chosen, q.answer, mcqState.mode);
+  if (mcqState.mode === "practice") {
+    showFeedback(q, prior.chosen, prior.chosen === q.answer);
+  }
+  const nextBtn = $m("mcqNextBtn");
+  nextBtn.hidden = false;
+}
+
+function chooseOption(chosen) {
+  if (mcqState.answered) return; // only one answer per question
+  mcqState.answered = true;
+
+  const idx = mcqState.index;
+  const q = mcqState.questions[idx];
+  const isCorrect = chosen === q.answer;
+  mcqState.answers[idx] = { chosen, correct: q.answer, question: q };
+  recordAnswer(mcqState.classId, isCorrect);
+
+  lockOptions(chosen, q.answer, mcqState.mode);
 
   if (mcqState.mode === "practice") {
     showFeedback(q, chosen, isCorrect);
+    // Auto-advance after the explanation has been shown for 2 seconds.
+    const indexAtAnswer = idx;
+    mcqState.timer = setTimeout(() => {
+      if (mcqState.index === indexAtAnswer) advanceOrFinish();
+    }, MCQ_AUTO_NEXT_MS);
   }
 
-  const nextBtn = document.getElementById("mcqNextBtn");
+  const nextBtn = $m("mcqNextBtn");
   nextBtn.hidden = false;
-  nextBtn.onclick = nextQuestion;
+  nextBtn.onclick = () => advanceOrFinish();
+  updateMcqStatsPanel();
+
   if (mcqState.mode === "quiz") {
     nextBtn.scrollIntoView({ behavior: "smooth", block: "center" });
   }
-  updateMcqStatsPanel();
 }
 
 function showFeedback(q, chosen, isCorrect) {
-  const box = document.getElementById("mcqFeedback");
+  const box = $m("mcqFeedback");
   const stepsHtml = q.steps && q.steps.length
     ? `<h4>Step-by-step solution</h4><ol class="steps">${q.steps.map((s) => `<li>${mcqEscape(s)}</li>`).join("")}</ol>`
     : "";
   box.innerHTML = `
     <p class="mcq-verdict ${isCorrect ? "ok" : "bad"}">${isCorrect ? "Correct!" : "Not quite."}</p>
-    ${isCorrect ? "" : `<p><strong>Your answer:</strong> ${mcqEscape(q.options[chosen])}</p>`}
+    ${isCorrect ? "" : `<p><strong>Your answer:</strong> ${LETTERS[chosen]}. ${mcqEscape(q.options[chosen])}</p>`}
     <p><strong>Correct answer:</strong> ${LETTERS[q.answer]}. ${mcqEscape(q.options[q.answer])}</p>
     <h4>Why this is correct</h4>
     <p>${mcqEscape(q.explanation)}</p>
-    ${stepsHtml}`;
+    ${stepsHtml}
+    <p class="hint">Next question loads automatically in 2 seconds, or press Next.</p>`;
   box.hidden = false;
 }
 
 /* ---------- Move on / finish ---------- */
-function nextQuestion() {
+function advanceOrFinish() {
+  clearTimer();
   if (mcqState.index < mcqState.questions.length - 1) {
     mcqState.index += 1;
     renderQuestion();
@@ -238,22 +310,39 @@ function nextQuestion() {
   }
 }
 
-function showResult() {
-  document.getElementById("mcqQuiz").hidden = true;
-  const result = document.getElementById("mcqResult");
+function stopPractice() {
+  clearTimer();
+  if (!mcqState.questions.length) return;
+  showResult(true);
+}
+
+function restartPractice() {
+  clearTimer();
+  startMcq();
+}
+
+function showResult(stopped = false) {
+  clearTimer();
+  $m("mcqQuiz").hidden = true;
+  const result = $m("mcqResult");
   result.hidden = false;
 
-  const correct = mcqState.answers.filter((a) => a.chosen === a.correct).length;
+  const answered = mcqState.answers.filter(Boolean);
+  const correct = answered.filter((a) => a.chosen === a.correct).length;
   const total = mcqState.questions.length;
-  const pct = Math.round((correct / total) * 100);
+  const denom = answered.length || 1;
+  const pct = Math.round((correct / denom) * 100);
 
-  document.getElementById("mcqScore").textContent = `${correct} / ${total} correct (${pct}%)`;
-  document.getElementById("mcqScoreNote").textContent =
-    pct >= 80 ? "Excellent work. Try the Advanced level next."
+  $m("mcqScore").textContent = stopped
+    ? `${correct} / ${answered.length} answered correctly (${pct}%)`
+    : `${correct} / ${total} correct (${pct}%)`;
+  $m("mcqScoreNote").textContent = stopped
+    ? "Practice stopped early. Your answers are saved to your statistics."
+    : pct >= 80 ? "Excellent work. Try the Advanced level next."
       : pct >= 50 ? "Good effort. Review the explanations and try again."
       : "Keep practising. Read the explanations, then retry the Easy level.";
 
-  document.getElementById("mcqReview").innerHTML = mcqState.answers.map((a, i) => {
+  $m("mcqReview").innerHTML = answered.map((a, i) => {
     const ok = a.chosen === a.correct;
     return `<div class="mcq-review-item ${ok ? "ok" : "bad"}">
       <p><strong>Q${i + 1}.</strong> ${mcqEscape(a.question.q)}</p>
@@ -261,7 +350,7 @@ function showResult() {
       ${ok ? "" : `<p>Correct: ${LETTERS[a.correct]}. ${mcqEscape(a.question.options[a.correct])}</p>`}
       <p class="hint">${mcqEscape(a.question.explanation)}</p>
     </div>`;
-  }).join("");
+  }).join("") || '<p class="empty">No questions were answered.</p>';
 
   updateMcqStatsPanel();
   result.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -271,12 +360,12 @@ function showResult() {
 function updateMcqStatsPanel() {
   const total = mcqStats.total;
   const acc = total ? Math.round((mcqStats.correct / total) * 100) : 0;
-  const totalEl = document.getElementById("mcqTotal");
-  const accEl = document.getElementById("mcqAccuracy");
+  const totalEl = $m("mcqTotal");
+  const accEl = $m("mcqAccuracy");
   if (totalEl) totalEl.textContent = total;
   if (accEl) accEl.textContent = acc + "%";
 
-  const list = document.getElementById("mcqClassStats");
+  const list = $m("mcqClassStats");
   if (!list) return;
   const entries = Object.keys(mcqStats.byClass);
   list.innerHTML = entries.length
@@ -294,11 +383,23 @@ function initMcq() {
   initMcqSelectors();
   updateMcqStatsPanel();
 
-  const startBtn = document.getElementById("mcqStartBtn");
+  const startBtn = $m("mcqStartBtn");
   if (startBtn) startBtn.addEventListener("click", startMcq);
 
-  const restartBtn = document.getElementById("mcqRestartBtn");
-  if (restartBtn) restartBtn.addEventListener("click", startMcq);
+  const restartBtn = $m("mcqRestartBtn");
+  if (restartBtn) restartBtn.addEventListener("click", restartPractice);
+
+  const quizRestart = $m("mcqQuizRestartBtn");
+  if (quizRestart) quizRestart.addEventListener("click", restartPractice);
+
+  const prevBtn = $m("mcqPrevBtn");
+  if (prevBtn) prevBtn.addEventListener("click", () => goToQuestion(mcqState.index - 1));
+
+  const nextBtn = $m("mcqNextBtn");
+  if (nextBtn) nextBtn.addEventListener("click", () => advanceOrFinish());
+
+  const stopBtn = $m("mcqStopBtn");
+  if (stopBtn) stopBtn.addEventListener("click", stopPractice);
 
   // Refresh the stats panel whenever the MCQ view is opened.
   document.querySelectorAll('.nav-btn[data-view="mcq"]').forEach((b) =>
