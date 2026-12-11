@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MATH GENIUS PRO - Learn Mathematics The Smart Way</title>
+  <meta name="description" content="MATH GENIUS PRO is an AI-supported mathematics learning platform with step-by-step lessons from Class 1 to University level.">
   <link rel="icon" href="logo/math-genius-pro-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -16,14 +17,14 @@
         <p class="tagline">Learn Mathematics The Smart Way</p>
       </div>
     </div>
-    <nav class="nav" id="mainNav">
+    <nav class="nav" id="mainNav" aria-label="Main navigation">
       <button class="nav-btn active" data-view="dashboard">Dashboard</button>
       <button class="nav-btn" data-view="course">My Course</button>
-      <button class="nav-btn" data-view="solver">AI Solver</button>
-      <button class="nav-btn" data-view="teacher">AI Teacher</button>
-      <button class="nav-btn" data-view="progress">Progress</button>
-      <button class="nav-btn" data-view="saved">Saved</button>
-      <a class="nav-btn admin-link" href="admin.html">Admin</a>
+      <button class="nav-btn" data-view="solver">AI Math Solver</button>
+      <button class="nav-btn" data-view="teacher">Ask Your AI Teacher</button>
+      <button class="nav-btn" data-view="progress">Learning Progress</button>
+      <button class="nav-btn" data-view="saved">Saved Lessons</button>
+      <a class="nav-btn admin-link" href="admin.html">Admin Panel</a>
     </nav>
   </header>
 
@@ -33,7 +34,7 @@
       <div class="card welcome">
         <div>
           <h2 id="welcomeTitle">Welcome to MATH GENIUS PRO</h2>
-          <p>Your personal mathematics professor, available 24/7. Learn from basic to advanced with easy English and Roman Urdu.</p>
+          <p>Your personal mathematics teacher, available 24/7. Learn step by step, from the basics to advanced topics.</p>
         </div>
         <div class="welcome-art">∑ ∫ π √ ∞</div>
       </div>
@@ -50,12 +51,12 @@
             <select id="boardSelect"></select>
           </div>
           <p class="hint" id="classInfo"></p>
-          <button class="btn primary" id="openCourseBtn">Open My Course</button>
+          <button class="btn primary" id="openCourseBtn">Start Learning</button>
         </div>
 
         <div class="card">
           <h3>Continue Learning</h3>
-          <div id="continueBox" class="empty">No lesson yet. Pick a class and start!</div>
+          <div id="continueBox" class="empty">No lesson opened yet. Select your class and start learning.</div>
         </div>
       </div>
 
@@ -64,7 +65,7 @@
           <h3>Learning Progress</h3>
           <p id="progressSummary" class="hint"></p>
           <div class="progress-bar"><div id="progressFill"></div></div>
-          <p class="hint">Measured by learning activity (lessons opened), not test scores.</p>
+          <p class="hint">Progress is based on learning activity (lessons opened), not test scores.</p>
         </div>
         <div class="card">
           <h3>Recently Opened & Saved Lessons</h3>
@@ -78,6 +79,7 @@
       <div class="card">
         <h2 id="courseTitle">My Mathematics Course</h2>
         <p class="hint" id="courseSub"></p>
+        <h3>Choose Your Chapter</h3>
         <div class="chapter-list" id="chapterList"></div>
       </div>
       <div class="card" id="topicCard" hidden>
@@ -86,9 +88,9 @@
           <button class="btn ghost" id="saveTopicBtn">Save Lesson</button>
         </div>
         <p id="topicExplain"></p>
-        <h4>Formulas & Definitions</h4>
+        <h4>Mathematical Formulas</h4>
         <ul id="topicFormulas" class="formulas"></ul>
-        <h4>Solved Examples</h4>
+        <h4>Solved Examples (Step-by-Step)</h4>
         <div id="topicExamples"></div>
       </div>
     </section>
@@ -99,17 +101,14 @@
         <h2>AI Math Solver</h2>
         <p class="hint">Type a problem. Examples: <code>2+3*4</code>, <code>25% of 80</code>, <code>2x+5=17</code>, <code>x^2-5x+6=0</code></p>
         <div class="input-row">
-          <input type="text" id="problemInput" placeholder="Type a math problem..." autocomplete="off">
+          <input type="text" id="problemInput" placeholder="Type a math problem..." autocomplete="off" aria-label="Math problem">
           <button id="solveBtn" class="btn primary">Solve</button>
           <button id="uploadBtn" class="btn ghost" type="button">Upload Image</button>
         </div>
-        <p class="hint" id="uploadNote">Image upload needs a server-side OCR service, so it is not available in this static version. Type the question instead.</p>
+        <p class="hint" id="uploadNote">Image upload needs a server-side OCR service, which is not available in this static version. Please type the question instead.</p>
         <p id="inputError" class="error" hidden></p>
         <div class="solver-actions">
-          <div class="lang-toggle" role="group" aria-label="Explanation language">
-            <button type="button" id="langEn" class="on">English</button>
-            <button type="button" id="langUr">Roman Urdu</button>
-          </div>
+          <span class="hint">Explanation language: <strong>English</strong></span>
         </div>
       </div>
 
@@ -118,21 +117,20 @@
           <h3>Problem</h3>
           <p id="problemText" class="problem-text"></p>
         </div>
-        <div class="block" id="blockUnderstanding"><h4>1. Question Understanding</h4><div id="understandingText"></div></div>
+        <div class="block" id="blockUnderstanding"><h4>1. Understanding the Question</h4><div id="understandingText"></div></div>
         <div class="block" id="blockGiven"><h4>2. Given Information</h4><div id="givenText"></div></div>
         <div class="block" id="blockFind"><h4>3. What We Need to Find</h4><div id="findText"></div></div>
         <div class="block" id="blockConcept"><h4>4. Mathematical Concept</h4><div id="conceptText"></div></div>
         <div class="block" id="blockFormula"><h4>5. Required Formula</h4><div id="formulaText" class="formula"></div></div>
         <div class="block" id="blockSteps"><h4>6. Step-by-Step Solution</h4><ol id="stepsList" class="steps"></ol></div>
-        <div class="block urdu" id="blockUrdu"><h4>7. Easy Explanation in Urdu</h4><div id="urduText"></div></div>
-        <div class="block" id="blockAlt"><h4>8. Alternative Method</h4><div id="altText"></div></div>
-        <div class="block trick" id="blockTrick"><h4>9. Shortcut / Trick</h4><div id="trickText"></div></div>
-        <div class="block" id="blockVerify"><h4>10. Answer Verification</h4><div id="verifyText"></div><button id="checkBtn" class="btn ghost">Double-check</button><p id="checkText" class="check-text" hidden></p></div>
-        <div class="block final" id="blockFinal"><h4>11. Final Answer</h4><div id="finalText" class="final-answer"></div></div>
+        <div class="block" id="blockAlt"><h4>7. Alternative Method</h4><div id="altText"></div></div>
+        <div class="block trick" id="blockTrick"><h4>8. Shortcut / Tip</h4><div id="trickText"></div></div>
+        <div class="block" id="blockVerify"><h4>9. Answer Verification</h4><div id="verifyText"></div><button id="checkBtn" class="btn ghost">Verify the Answer</button><p id="checkText" class="check-text" hidden></p></div>
+        <div class="block final" id="blockFinal"><h4>10. Final Answer</h4><div id="finalText" class="final-answer"></div></div>
         <div class="solver-actions">
-          <button class="btn ghost" id="copySolveBtn" type="button">Copy solution</button>
-          <button class="btn ghost" id="saveSolveBtn" type="button">Save this solution</button>
-          <span class="copy-ok" id="copyOk" hidden>Copied!</span>
+          <button class="btn ghost" id="copySolveBtn" type="button">Copy Solution</button>
+          <button class="btn ghost" id="saveSolveBtn" type="button">Save This Solution</button>
+          <span class="copy-ok" id="copyOk" hidden>Copied to clipboard</span>
         </div>
       </div>
     </section>
@@ -140,13 +138,13 @@
     <!-- AI TEACHER VIEW -->
     <section class="view" id="view-teacher">
       <div class="card">
-        <h2>AI Personal Teacher</h2>
-        <p class="hint">Ask about a topic, say "explain again", or ask for a method. I remember the current topic during this session.</p>
+        <h2>Ask Your AI Teacher</h2>
+        <p class="hint">Ask about a topic, type "explain again", or ask for a method. The teacher remembers the current topic during this session.</p>
         <p class="hint" id="teacherTopic"></p>
-        <div class="chat" id="chatBox"></div>
+        <div class="chat" id="chatBox" aria-live="polite"></div>
         <div class="input-row">
-          <input type="text" id="teacherInput" placeholder="e.g. explain quadratic equations, or explain again" autocomplete="off">
-          <button id="teacherBtn" class="btn primary">Ask</button>
+          <input type="text" id="teacherInput" placeholder="For example: explain quadratic equations, or explain again" autocomplete="off" aria-label="Your question">
+          <button id="teacherBtn" class="btn primary">Send</button>
         </div>
       </div>
     </section>
@@ -172,13 +170,13 @@
     <!-- SAVED VIEW -->
     <section class="view" id="view-saved">
       <div class="card">
-        <h2>Saved Lessons & Formulas</h2>
+        <h2>Saved Lessons & Mathematical Formulas</h2>
         <ul id="savedList" class="list"></ul>
       </div>
     </section>
   </main>
 
-  <footer class="footer">MATH GENIUS PRO • Learn Mathematics The Smart Way • ریاضی روزانہ مشق سے آسان ہوتی ہے۔</footer>
+  <footer class="footer">MATH GENIUS PRO &middot; Learn Mathematics The Smart Way &middot; Practice and understanding make mathematics easy.</footer>
 
   <script src="js/solver.js"></script>
   <script src="js/curriculum.js"></script>

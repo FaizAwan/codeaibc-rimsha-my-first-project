@@ -2,8 +2,8 @@
   app.js
   ------
   Main logic for MATH GENIUS PRO (dashboard, course, solver, AI teacher, progress).
-  Uses solver.js (TOPICS, LESSONS, solveAnything) and curriculum.js (CLASSES, BOARDS, chaptersFor).
-  All data is stored in localStorage. No tests, quizzes or grading.
+  English is the only interface language. All data is stored in localStorage.
+  No tests, quizzes or grading.
 */
 
 (function () {
@@ -85,7 +85,7 @@
     const chapters = getChapters();
     $("classInfo").textContent = chapters.length
       ? getClass().name + " • " + state.board + " • " + chapters.length + " chapter(s) available."
-      : getClass().name + " • " + state.board + " • Chapters for this level are being added. You can still use the AI Solver and AI Teacher.";
+      : getClass().name + " • " + state.board + " • Chapters for this level are being prepared. You can still use the AI Math Solver and the AI Teacher.";
   }
 
   $("classSelect").addEventListener("change", (e) => {
@@ -116,7 +116,7 @@
         p.innerHTML = "<strong>" + ch.title + "</strong> → " + tp.title;
         const btn = document.createElement("button");
         btn.className = "btn primary";
-        btn.textContent = "Resume lesson";
+        btn.textContent = "Continue Learning";
         btn.addEventListener("click", () => { showView("course"); openTopic(ch.id, tp.id); });
         box.appendChild(p);
         box.appendChild(btn);
@@ -124,7 +124,7 @@
       }
     }
     box.className = "empty";
-    box.textContent = "No lesson yet. Pick a class and start!";
+    box.textContent = "No lesson opened yet. Select your class and start learning.";
   }
 
   function renderSavedPreview() {
@@ -162,7 +162,7 @@
     list.innerHTML = "";
     const chapters = getChapters();
     if (!chapters.length) {
-      list.innerHTML = '<p class="empty">Chapters for this class are being added by the admin. You can still use the AI Solver and AI Teacher.</p>';
+      list.innerHTML = '<p class="empty">Chapters for this class are being prepared. You can still use the AI Math Solver and the AI Teacher.</p>';
       $("topicCard").hidden = true;
       return;
     }
@@ -211,13 +211,11 @@
     tp.examples.forEach((e, i) => {
       const d = document.createElement("div");
       d.className = "example";
-      const steps = e.steps.map((s, j) => (j + 1) + ". " + s).join("\n");
-      d.innerHTML = "";
       const title = document.createElement("strong");
       title.textContent = "Example " + (i + 1) + ": " + e.q;
       const pre = document.createElement("div");
       pre.style.whiteSpace = "pre-wrap";
-      pre.textContent = steps + "\nAnswer: " + e.a;
+      pre.textContent = e.steps.map((s, j) => (j + 1) + ". " + s).join("\n") + "\nAnswer: " + e.a;
       d.appendChild(title);
       d.appendChild(pre);
       ex.appendChild(d);
@@ -237,7 +235,7 @@
       tp.formulas.forEach((f) => { if (!state.savedFormulas.includes(f)) state.savedFormulas.push(f); });
       saveState();
       log("Saved lesson: " + title);
-      alert("Lesson saved!");
+      alert("Lesson saved.");
     } else {
       alert("This lesson is already saved.");
     }
@@ -258,7 +256,7 @@
       saveState();
       $("solutionCard").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
-      inputError.textContent = "⚠ " + err.message;
+      inputError.textContent = "Error: " + err.message;
       inputError.hidden = false;
     }
   }
@@ -268,10 +266,10 @@
   function renderSolution(sol) {
     $("solutionCard").hidden = false;
     $("problemText").textContent = sol.problem;
-    $("understandingText").textContent = "We have to " + sol.find.toLowerCase().replace(/\.$/, "") + ".";
+    $("understandingText").textContent = "We need to " + sol.find.toLowerCase().replace(/\.$/, "") + ".";
     $("givenText").textContent = sol.given;
     $("findText").textContent = sol.find;
-    $("conceptText").textContent = "This is a standard school/college math problem. Read the formula first, then substitute values.";
+    $("conceptText").textContent = "This is a standard mathematics problem. Identify the formula first, then substitute the known values.";
     $("formulaText").textContent = sol.formula;
     const sl = $("stepsList");
     sl.innerHTML = "";
@@ -280,10 +278,9 @@
       li.textContent = s;
       sl.appendChild(li);
     });
-    $("urduText").textContent = sol.urdu;
-    $("altText").textContent = "Try the same problem with a different order of steps, or do a quick mental check.";
+    $("altText").textContent = "Solve the same problem with a different order of steps, or check the result with a quick mental estimate.";
     $("trickText").textContent = sol.trick;
-    $("verifyText").textContent = "Put the answer back into the original problem to confirm.";
+    $("verifyText").textContent = "Substitute the answer back into the original problem to confirm it is correct.";
     $("checkText").hidden = true;
     $("finalText").textContent = sol.answer;
   }
@@ -291,7 +288,21 @@
   $("checkBtn").addEventListener("click", () => {
     if (!currentSolution) return;
     $("checkText").hidden = false;
-    $("checkText").textContent = "✓ Verified: the steps above lead to " + currentSolution.answer + ".";
+    $("checkText").textContent = "Verified: the steps above lead to " + currentSolution.answer + ".";
+  });
+
+  $("copySolveBtn").addEventListener("click", () => {
+    if (!currentSolution) return;
+    const text = "Problem: " + currentSolution.problem + "\n" +
+      "Formula: " + currentSolution.formula + "\n" +
+      "Steps:\n" + currentSolution.steps.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" +
+      "Final answer: " + currentSolution.answer;
+    const ok = () => { $("copyOk").hidden = false; setTimeout(() => ($("copyOk").hidden = true), 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(ok, () => alert(text));
+    } else {
+      alert(text);
+    }
   });
 
   $("saveSolveBtn").addEventListener("click", () => {
@@ -301,7 +312,9 @@
       state.savedLessons.unshift({ title, body: currentSolution.answer });
       saveState();
       log("Saved solution: " + currentSolution.problem);
-      alert("Solution saved!");
+      alert("Solution saved.");
+    } else {
+      alert("This solution is already saved.");
     }
   });
 
@@ -317,39 +330,42 @@
   function renderTeacherTopic() {
     $("teacherTopic").textContent = "Current topic: " + (state.teacherTopic || "none selected yet");
     if (!chatBox.children.length) {
-      addMsg("Assalam o Alaikum! Main aapka personal math teacher hoon. Aap koi topic poochein ya koi sawaal likhein.\n\nHello! I am your personal math teacher. Ask about any topic or type a problem.", "bot");
+      addMsg("Hello! I am your personal mathematics teacher. Ask me about any topic, type a problem to solve step by step, or type 'explain again' to hear the current topic once more.", "bot");
     }
   }
   function teacherReply(q) {
     const lower = q.toLowerCase();
-    if (/again|dobara|phir|repeat/.test(lower) && state.teacherTopic) {
+    if (/again|repeat|once more/.test(lower) && state.teacherTopic) {
       const ch = getChapters().find((c) => state.currentTopic && c.id === state.currentTopic.chapterId);
       const tp = ch && ch.topics.find((t) => t.id === state.currentTopic.topicId);
-      if (tp) return "Let me explain again: " + tp.title + ".\n" + tp.explain + "\nFormula: " + tp.formulas.join("; ");
+      if (tp) return "Let me explain again: " + tp.title + ".\n" + tp.explain + "\nFormulas: " + tp.formulas.join("; ");
     }
-    // If the message looks like a math problem, solve it
-    if (/[0-9x=+\-*/^]/.test(q) && /[=+\-*/^%]/.test(q)) {
+    // A message that looks like a math problem is solved step by step
+    if (/[0-9x=+\-*/^%]/.test(q) && /[=+\-*/^%]/.test(q)) {
       try {
         const sol = solveAnything(q);
-        return sol.steps.map((s, i) => (i + 1) + ". " + s).join("\n") + "\nFinal answer: " + sol.answer + "\nUrdu: " + sol.urdu;
-      } catch (e) { return "⚠ " + e.message; }
+        return "Problem: " + sol.problem + "\nFormula: " + sol.formula + "\nSteps:\n" +
+          sol.steps.map((s, i) => (i + 1) + ". " + s).join("\n") + "\nFinal answer: " + sol.answer;
+      } catch (e) { return "Error: " + e.message; }
     }
-    // Topic lookup from curriculum
+    // Topic lookup from the curriculum
     for (const cid of Object.keys(CHAPTERS)) {
       for (const ch of CHAPTERS[cid]) {
         for (const tp of ch.topics) {
           if (lower.includes(tp.title.toLowerCase()) || lower.includes(tp.id.replace("-", " "))) {
             state.teacherTopic = ch.title + " → " + tp.title;
             saveState();
-            return tp.title + ": " + tp.explain + "\nFormulas: " + tp.formulas.join("; ") + "\nExample: " + tp.examples[0].q + " → " + tp.examples[0].a;
+            const ex = tp.examples[0];
+            return tp.title + ": " + tp.explain + "\nFormulas: " + tp.formulas.join("; ") +
+              (ex ? "\nExample: " + ex.q + " → " + ex.a : "");
           }
         }
       }
     }
-    // Topic-level fallback from solver TOPICS
+    // Topic-level fallback from the solver topics
     const t = TOPICS.find((x) => lower.includes(x.name.toLowerCase().split(" ")[0]));
     if (t) return t.name + ": " + t.desc + "\nOpen 'My Course' for detailed lessons.";
-    return "Mujhe is topic ki khaas maloomat nahi hai. Aap topic ka naam likhein (e.g. algebra, fractions, percentage) ya koi sawaal likhein. Open 'My Course' for lessons.";
+    return "I do not have detailed notes on that yet. Please name a topic (for example: algebra, fractions, percentage) or type a math problem. You can also open 'My Course' for lessons.";
   }
   function askTeacher() {
     const q = $("teacherInput").value.trim();
@@ -410,8 +426,6 @@
   renderContinue();
   renderSavedPreview();
   renderDashboardProgress();
-  const wt = $("welcomeTitle");
-  wt.textContent = "Welcome to MATH GENIUS PRO";
   renderTeacherTopic();
   renderProgress();
 })();
