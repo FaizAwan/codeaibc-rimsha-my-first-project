@@ -4,18 +4,21 @@
   Drives the MCQ Practice view.
   - Reads class / chapter / difficulty / mode from the controls in index.html.
   - Uses MCQ_BANK (js/mcq-bank.js). Questions are never mixed between classes.
-  - Practice mode: one question at a time. The chosen answer is checked at once
-    (green = correct, red = wrong), the explanation is shown, and the next
-    question loads automatically after 2 seconds. A Next button is always visible.
-  - Quiz mode: fixed-length set, no feedback until the end, then score and review.
-  - Previous, Restart and Stop controls, progress bar and counters.
-  - Each question accepts only one answer (no multiple selections).
+  - Every MCQ has a 15-second countdown (MCQ_TIME_LIMIT). The timer resets for each
+    new question, changes colour (green 15-10, orange 9-5, red 4-1), and flashes red at 0.
+  - Time expires: options lock, "Time's Up!" is shown with the correct answer and
+    explanation, and the next MCQ loads automatically after 2 seconds.
+  - Answer selected: the countdown stops, options lock, the correct answer is shown
+    in green, the student's wrong choice in red, and the solution is displayed.
+  - Practice mode: instant feedback and auto-advance after the explanation.
+  - Quiz mode: no feedback until the end; the timer still applies to each question.
   - Statistics are stored in localStorage under their own key (mcq_stats_v1).
 */
 
 const MCQ_STORE_KEY = "mcq_stats_v1";
 const MCQ_QUIZ_LENGTH = 5;
 const MCQ_AUTO_NEXT_MS = 2000;
+const MCQ_TIME_LIMIT = 15;
 
 const mcqState = {
   classId: null,
@@ -24,9 +27,11 @@ const mcqState = {
   mode: "practice",
   questions: [],
   index: 0,
-  answers: [],   // one entry per question index: { chosen, correct, question }
+  answers: [],        // one entry per question index: { chosen, correct, question, timedOut }
   answered: false,
-  timer: null
+  timer: null,        // interval id for the countdown
+  advanceTimer: null, // timeout id for auto-next after feedback
+  remaining: MCQ_TIME_LIMIT
 };
 
 const mcqStats = loadMcqStats();
@@ -75,11 +80,67 @@ function difficultyLabel(d) {
 
 function $m(id) { return document.getElementById(id); }
 
-function clearTimer() {
+/* Stop the countdown only. */
+function stopCountdown() {
   if (mcqState.timer) {
-    clearTimeout(mcqState.timer);
+    clearInterval(mcqState.timer);
     mcqState.timer = null;
   }
+}
+
+/* Stop the auto-advance timeout only. */
+function stopAdvance() {
+  if (mcqState.advanceTimer) {
+    clearTimeout(mcqState.advanceTimer);
+    mcqState.advanceTimer = null;
+  }
+}
+
+/* Stop everything (countdown and auto-advance). */
+function clearTimer() {
+  stopCountdown();
+  stopAdvance();
+}
+
+/* ---------- Countdown timer ---------- */
+function timerColourClass(seconds) {
+  if (seconds <= 0) return "timer-zero";
+  if (seconds <= 4) return "timer-red";
+  if (seconds <= 9) return "timer-orange";
+  return "timer-green";
+}
+
+function paintTimer() {
+  const box = $m("mcqTimer");
+  const num = $m("mcqTimerValue");
+  const fill = $m("mcqTimerFill");
+  if (!box || !num || !fill) return;
+  const s = mcqState.remaining;
+  num.textContent = s;
+  box.classList.remove("timer-green", "timer-orange", "timer-red", "timer-zero");
+  box.classList.add(timerColourClass(s));
+  fill.style.width = ((s / MCQ_TIME_LIMIT) * 100) + "%";
+  box.setAttribute("aria-valuenow", String(s));
+}
+
+function startCountdown() {
+  stopCountdown();
+  mcqState.remaining = MCQ_TIME_LIMIT;
+  paintTimer();
+  mcqState.timer = setInterval(() => {
+    mcqState.remaining -= 1;
+    if (mcqState.remaining < 0) mcqState.remaining = 0;
+    paintTimer();
+    if (mcqState.remaining <= 0) {
+      stopCountdown();
+      handleTimeUp();
+    }
+  }, 1000);
+}
+
+function showTimerVisible(visible) {
+  const box = $m("mcqTimerWrap");
+  if (box) box.hidden = !visible;
 }
 
 /* ---------- Populate class & chapter selectors ---------- */
@@ -122,9 +183,7 @@ function buildQuestionSet(classId, chapterId, difficulty, mode) {
     difficulty
   }));
   pool = shuffle(pool);
-  // Practice mode continues through every available question; Quiz mode is fixed length.
   if (mode === "quiz") pool = pool.slice(0, MCQ_QUIZ_LENGTH);
-  // Shuffle options per question while tracking the correct answer.
   return pool.map((q) => {
     const order = shuffle([0, 1, 2, 3]);
     return {
@@ -219,23 +278,28 @@ function renderQuestion() {
   nextBtn.hidden = true;
   nextBtn.textContent = idx === mcqState.questions.length - 1 ? "See Result" : "Next Question";
 
-  // If this question was already answered (came back via Previous), restore the locked state.
+  showTimerVisible(true);
+
   if (prior) {
+    // Already answered (came back via Previous): show locked state, no timer.
+    showTimerVisible(false);
     restoreAnswered(prior);
+  } else {
+    startCountdown();
   }
 
   $m("mcqQuiz").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/* ---------- Answer a question ---------- */
+/* ---------- Lock and highlight options ---------- */
 function lockOptions(chosen, correctIndex, mode) {
   const buttons = document.querySelectorAll("#mcqOptions .mcq-option");
   buttons.forEach((btn, i) => {
     btn.disabled = true;
     if (mode === "practice") {
       if (i === correctIndex) btn.classList.add("correct");
-      if (i === chosen && chosen !== correctIndex) btn.classList.add("wrong");
-    } else if (i === chosen) {
+      if (chosen !== null && i === chosen && chosen !== correctIndex) btn.classList.add("wrong");
+    } else if (chosen !== null && i === chosen) {
       btn.classList.add("selected");
     }
   });
@@ -246,31 +310,29 @@ function restoreAnswered(prior) {
   const q = mcqState.questions[mcqState.index];
   lockOptions(prior.chosen, q.answer, mcqState.mode);
   if (mcqState.mode === "practice") {
-    showFeedback(q, prior.chosen, prior.chosen === q.answer);
+    showFeedback(q, prior.chosen, prior.chosen === q.answer, prior.timedOut);
   }
-  const nextBtn = $m("mcqNextBtn");
-  nextBtn.hidden = false;
+  $m("mcqNextBtn").hidden = false;
 }
 
+/* ---------- Answer a question ---------- */
 function chooseOption(chosen) {
   if (mcqState.answered) return; // only one answer per question
   mcqState.answered = true;
+  stopCountdown(); // stop the countdown immediately
 
   const idx = mcqState.index;
   const q = mcqState.questions[idx];
   const isCorrect = chosen === q.answer;
-  mcqState.answers[idx] = { chosen, correct: q.answer, question: q };
+  mcqState.answers[idx] = { chosen, correct: q.answer, question: q, timedOut: false };
   recordAnswer(mcqState.classId, isCorrect);
 
   lockOptions(chosen, q.answer, mcqState.mode);
+  showTimerVisible(false);
 
   if (mcqState.mode === "practice") {
-    showFeedback(q, chosen, isCorrect);
-    // Auto-advance after the explanation has been shown for 2 seconds.
-    const indexAtAnswer = idx;
-    mcqState.timer = setTimeout(() => {
-      if (mcqState.index === indexAtAnswer) advanceOrFinish();
-    }, MCQ_AUTO_NEXT_MS);
+    showFeedback(q, chosen, isCorrect, false);
+    scheduleAutoNext(idx);
   }
 
   const nextBtn = $m("mcqNextBtn");
@@ -283,14 +345,66 @@ function chooseOption(chosen) {
   }
 }
 
-function showFeedback(q, chosen, isCorrect) {
+/* ---------- Time expired ---------- */
+function handleTimeUp() {
+  if (mcqState.answered) return;
+  mcqState.answered = true;
+
+  const idx = mcqState.index;
+  const q = mcqState.questions[idx];
+  mcqState.answers[idx] = { chosen: null, correct: q.answer, question: q, timedOut: true };
+  recordAnswer(mcqState.classId, false);
+
+  // Lock every option and reveal the correct answer.
+  lockOptions(null, q.answer, mcqState.mode === "practice" ? "practice" : "quiz");
+  const buttons = document.querySelectorAll("#mcqOptions .mcq-option");
+  buttons.forEach((btn, i) => { if (i === q.answer) btn.classList.add("correct"); });
+
+  const timerBox = $m("mcqTimer");
+  if (timerBox) timerBox.classList.add("timer-zero");
+
+  if (mcqState.mode === "practice") {
+    showFeedback(q, null, false, true);
+    scheduleAutoNext(idx);
+  } else {
+    // Quiz mode: no feedback until the end, but still move on after 2 seconds.
+    scheduleAutoNext(idx);
+  }
+
+  $m("mcqNextBtn").hidden = false;
+  updateMcqStatsPanel();
+}
+
+/* Auto-load the next MCQ after 2 seconds, only if the student is still on this question. */
+function scheduleAutoNext(indexAtAnswer) {
+  stopAdvance();
+  mcqState.advanceTimer = setTimeout(() => {
+    mcqState.advanceTimer = null;
+    if (mcqState.index === indexAtAnswer) advanceOrFinish();
+  }, MCQ_AUTO_NEXT_MS);
+}
+
+/* ---------- Feedback & explanation ---------- */
+function showFeedback(q, chosen, isCorrect, timedOut) {
   const box = $m("mcqFeedback");
   const stepsHtml = q.steps && q.steps.length
     ? `<h4>Step-by-step solution</h4><ol class="steps">${q.steps.map((s) => `<li>${mcqEscape(s)}</li>`).join("")}</ol>`
     : "";
+
+  let verdict;
+  let yourAnswer = "";
+  if (timedOut) {
+    verdict = `<p class="mcq-verdict bad">Time's Up!</p>`;
+  } else if (isCorrect) {
+    verdict = `<p class="mcq-verdict ok">Correct!</p>`;
+  } else {
+    verdict = `<p class="mcq-verdict bad">Not quite.</p>`;
+    yourAnswer = `<p><strong>Your answer:</strong> ${LETTERS[chosen]}. ${mcqEscape(q.options[chosen])}</p>`;
+  }
+
   box.innerHTML = `
-    <p class="mcq-verdict ${isCorrect ? "ok" : "bad"}">${isCorrect ? "Correct!" : "Not quite."}</p>
-    ${isCorrect ? "" : `<p><strong>Your answer:</strong> ${LETTERS[chosen]}. ${mcqEscape(q.options[chosen])}</p>`}
+    ${verdict}
+    ${yourAnswer}
     <p><strong>Correct answer:</strong> ${LETTERS[q.answer]}. ${mcqEscape(q.options[q.answer])}</p>
     <h4>Why this is correct</h4>
     <p>${mcqEscape(q.explanation)}</p>
@@ -328,7 +442,7 @@ function showResult(stopped = false) {
   result.hidden = false;
 
   const answered = mcqState.answers.filter(Boolean);
-  const correct = answered.filter((a) => a.chosen === a.correct).length;
+  const correct = answered.filter((a) => a.chosen !== null && a.chosen === a.correct).length;
   const total = mcqState.questions.length;
   const denom = answered.length || 1;
   const pct = Math.round((correct / denom) * 100);
@@ -343,15 +457,19 @@ function showResult(stopped = false) {
       : "Keep practising. Read the explanations, then retry the Easy level.";
 
   $m("mcqReview").innerHTML = answered.map((a, i) => {
-    const ok = a.chosen === a.correct;
+    const ok = a.chosen !== null && a.chosen === a.correct;
+    const yourLine = a.timedOut
+      ? "<p>Your answer: Time's Up (no answer)</p>"
+      : `<p>Your answer: ${LETTERS[a.chosen]}. ${mcqEscape(a.question.options[a.chosen])} ${ok ? "✓" : "✗"}</p>`;
     return `<div class="mcq-review-item ${ok ? "ok" : "bad"}">
       <p><strong>Q${i + 1}.</strong> ${mcqEscape(a.question.q)}</p>
-      <p>Your answer: ${LETTERS[a.chosen]}. ${mcqEscape(a.question.options[a.chosen])} ${ok ? "✓" : "✗"}</p>
+      ${yourLine}
       ${ok ? "" : `<p>Correct: ${LETTERS[a.correct]}. ${mcqEscape(a.question.options[a.correct])}</p>`}
       <p class="hint">${mcqEscape(a.question.explanation)}</p>
     </div>`;
   }).join("") || '<p class="empty">No questions were answered.</p>';
 
+  showTimerVisible(false);
   updateMcqStatsPanel();
   result.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -401,7 +519,6 @@ function initMcq() {
   const stopBtn = $m("mcqStopBtn");
   if (stopBtn) stopBtn.addEventListener("click", stopPractice);
 
-  // Refresh the stats panel whenever the MCQ view is opened.
   document.querySelectorAll('.nav-btn[data-view="mcq"]').forEach((b) =>
     b.addEventListener("click", updateMcqStatsPanel)
   );
