@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel - MATH GENIUS PRO</title>
+  <link rel="icon" href="logo/math-genius-pro-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo/math-genius-pro-icon.svg" alt="Math Genius Pro logo" class="brand-logo">
+      <div>
+        <h1>MATH GENIUS PRO</h1>
+        <p class="tagline">Admin Panel</p>
+      </div>
+    </div>
+    <nav class="nav">
+      <a class="nav-btn" href="index.html">Back to Student App</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <!-- LOGIN -->
+    <section class="card" id="loginCard">
+      <h2>Admin Login</h2>
+      <p class="hint">Enter the admin password. Demo password: <code>admin123</code> (change it in js/admin.js).</p>
+      <div class="input-row">
+        <input type="password" id="adminPass" placeholder="Admin password" autocomplete="off">
+        <button class="btn primary" id="loginBtn">Login</button>
+      </div>
+      <p id="loginError" class="error" hidden>Wrong password.</p>
+    </section>
+
+    <!-- ADMIN CONSOLE -->
+    <section id="adminConsole" hidden>
+      <div class="card">
+        <h2>Classes</h2>
+        <div class="grid-2">
+          <div>
+            <div class="field">
+              <label for="classPick">Select class to edit</label>
+              <select id="classPick"></select>
+            </div>
+            <div class="field">
+              <label for="className">Class name</label>
+              <input type="text" id="className">
+            </div>
+            <div class="field">
+              <label for="classLevel">Level</label>
+              <input type="text" id="classLevel">
+            </div>
+            <button class="btn primary" id="saveClassBtn">Save Class</button>
+            <button class="btn ghost" id="newClassBtn">New Class</button>
+          </div>
+          <div>
+            <h3>Education Boards</h3>
+            <ul id="boardList" class="list"></ul>
+            <div class="input-row">
+              <input type="text" id="newBoard" placeholder="New board name">
+              <button class="btn primary" id="addBoardBtn">Add Board</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Chapters & Topics</h2>
+        <div class="field">
+          <label for="chapterClass">Class</label>
+          <select id="chapterClass"></select>
+        </div>
+        <div id="chapterAdmin"></div>
+        <h3>Add Chapter</h3>
+        <div class="input-row">
+          <input type="text" id="newChapterTitle" placeholder="Chapter title">
+          <button class="btn primary" id="addChapterBtn">Add Chapter</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Add Topic & Examples</h2>
+        <div class="field">
+          <label for="topicChapter">Chapter</label>
+          <select id="topicChapter"></select>
+        </div>
+        <div class="field">
+          <label for="topicTitleInput">Topic title</label>
+          <input type="text" id="topicTitleInput">
+        </div>
+        <div class="field">
+          <label for="topicExplainInput">Explanation</label>
+          <textarea id="topicExplainInput" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="topicFormulasInput">Formulas (one per line)</label>
+          <textarea id="topicFormulasInput" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="exQ">Example question</label>
+          <input type="text" id="exQ">
+        </div>
+        <div class="field">
+          <label for="exSteps">Example steps (one per line)</label>
+          <textarea id="exSteps" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="exA">Example answer</label>
+          <input type="text" id="exA">
+        </div>
+        <button class="btn primary" id="addTopicBtn">Add Topic</button>
+        <p id="adminMsg" class="hint"></p>
+      </div>
+
+      <div class="card">
+        <h2>AI Settings</h2>
+        <p class="hint">These values are saved for future server use. This static version uses the built-in solver.</p>
+        <div class="field">
+          <label for="aiProvider">AI provider</label>
+          <input type="text" id="aiProvider" placeholder="e.g. OpenAI, none">
+        </div>
+        <div class="field">
+          <label for="aiModel">Model name</label>
+          <input type="text" id="aiModel">
+        </div>
+        <button class="btn primary" id="saveAiBtn">Save AI Settings</button>
+      </div>
+
+      <div class="card">
+        <h2>Not Available in This Static Version</h2>
+        <ul class="list">
+          <li>PDF textbook upload: needs a server to store files.</li>
+          <li>User management and real authentication: needs a database backend.</li>
+          <li>Image question OCR: needs a server-side OCR service.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">MATH GENIUS PRO • Admin Panel</footer>
+
+  <script src="js/solver.js"></script>
+  <script src="js/curriculum.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
