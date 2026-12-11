@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MATH GENIUS PRO - Admin Panel</title>
+  <meta name="description" content="Admin panel for MATH GENIUS PRO: manage classes, chapters, topics, lessons and MCQs.">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .admin-grid { display: grid; grid-template-columns: 260px 1fr; gap: 22px; align-items: start; }
+    .admin-side { position: sticky; top: 100px; }
+    .admin-list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .admin-list button {
+      width: 100%; text-align: left; padding: 10px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: rgba(16,22,37,0.7); color: #DCE6FF;
+      cursor: pointer; font-family: inherit; font-size: 0.92rem; transition: all 0.2s;
+    }
+    .admin-list button:hover, .admin-list button.on { border-color: var(--primary); box-shadow: var(--glow-blue); }
+    .admin-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+    .admin-row input, .admin-row select { flex: 1; min-width: 180px; }
+    .admin-item {
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+      background: rgba(10,14,26,0.6); margin-bottom: 12px;
+    }
+    .admin-item h4 { margin-top: 0; }
+    .admin-msg { color: var(--success); margin-top: 10px; min-height: 22px; font-weight: 500; }
+    .admin-back { display: inline-block; margin-top: 8px; color: var(--cyan); text-decoration: none; }
+    .admin-back:hover { text-decoration: underline; }
+    @media (max-width: 860px) {
+      .admin-grid { grid-template-columns: 1fr; }
+      .admin-side { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="Math Genius Pro logo">
+        <defs>
+          <linearGradient id="mgpGradAdmin" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#287BFF"/>
+            <stop offset="1" stop-color="#925CFF"/>
+          </linearGradient>
+        </defs>
+        <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#mgpGradAdmin)"/>
+        <text x="32" y="44" text-anchor="middle" font-size="34" font-family="Georgia, serif" fill="#FFFFFF">&#960;</text>
+      </svg>
+      <div>
+        <h1>MATH GENIUS PRO &middot; ADMIN</h1>
+        <p class="tagline">Manage classes, chapters, topics, lessons and MCQs</p>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Admin navigation">
+      <a class="nav-btn" href="index.html">Back to Student Site</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <div class="card">
+      <h2>Admin Panel</h2>
+      <p class="hint">Changes are saved in this browser (localStorage) and merged over the built-in curriculum. Use Export to back up your data, or Reset to return to the defaults.</p>
+      <div class="solver-actions">
+        <button class="btn ghost" id="exportBtn" type="button">Export JSON</button>
+        <label class="btn ghost" style="cursor:pointer;">
+          Import JSON
+          <input type="file" id="importFile" accept="application/json" hidden>
+        </label>
+        <button class="btn ghost" id="resetBtn" type="button">Reset to defaults</button>
+      </div>
+      <p class="admin-msg" id="adminMsg" aria-live="polite"></p>
+    </div>
+
+    <div class="admin-grid">
+      <aside class="card admin-side">
+        <h3>Classes</h3>
+        <ul class="admin-list" id="classList"></ul>
+        <h3 style="margin-top:18px;">Sections</h3>
+        <ul class="admin-list">
+          <li><button type="button" data-section="chapters" class="on">Chapters &amp; Topics</button></li>
+          <li><button type="button" data-section="lessons">Lessons</button></li>
+          <li><button type="button" data-section="mcqs">Chapter MCQs</button></li>
+        </ul>
+      </aside>
+
+      <section class="card" id="adminContent"></section>
+    </div>
+  </main>
+
+  <footer class="footer">MATH GENIUS PRO &middot; Admin Panel</footer>
+
+  <script src="js/solver.js"></script>
+  <script src="js/lesson-data.js"></script>
+  <script src="js/curriculum.js"></script>
+  <script src="js/chapter-mcq.js"></script>
+  <script>
+    /*
+      admin.html logic
+      - Reads/writes curriculum overrides through curriculum.js helpers
+        (loadCurriculumOverrides / saveCurriculumOverrides).
+      - Stored shape: { curriculum, lessons, chapterMcqs }
+    */
+    const adminState = { classId: "class9", section: "chapters", mcqDifficulty: "easy" };
+
+    const $a = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const msg = (text) => {
+      $a("adminMsg").textContent = text;
+      setTimeout(() => { if ($a("adminMsg").textContent === text) $a("adminMsg").textContent = ""; }, 2500);
+    };
+    const uid = (p) => p + "-" + Math.random().toString(36).slice(2, 7);
+
+    /* Working copy of everything the admin edits. Starts from the effective data. */
+    function loadWorking() {
+      const ov = loadCurriculumOverrides() || {};
+      return {
+        curriculum: ov.curriculum ? JSON.parse(JSON.stringify(ov.curriculum)) : JSON.parse(JSON.stringify(CURRICULUM)),
+        lessons: ov.lessons ? JSON.parse(JSON.stringify(ov.lessons)) : {},
+        chapterMcqs: ov.chapterMcqs ? JSON.parse(JSON.stringify(ov.chapterMcqs)) : {}
+      };
+    }
+    let work = loadWorking();
+
+    function persist() {
+      saveCurriculumOverrides({ curriculum: work.curriculum, lessons: work.lessons, chapterMcqs: work.chapterMcqs });
+    }
+
+    /* ---------- Class list ---------- */
+    function renderClassList() {
+      $a("classList").innerHTML = CLASSES.map((c) => `
+        <li><button type="button" data-class="${c.id}" class="${c.id === adminState.classId ? "on" : ""}">${esc(c.name)}</button></li>`).join("");
+      $a("classList").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+        adminState.classId = b.dataset.class;
+        renderClassList();
+        render();
+      }));
+    }
+
+    /* ---------- Render the active section ---------- */
+    function render() {
+      document.querySelectorAll("[data-section]").forEach((b) => b.classList.toggle("on", b.dataset.section === adminState.section));
+      if (adminState.section === "chapters") renderChapters();
+      else if (adminState.section === "lessons") renderLessons();
+      else renderMcqs();
+    }
+
+    function chaptersOfClass() {
+      return work.curriculum[adminState.classId] || (work.curriculum[adminState.classId] = []);
+    }
+
+    /* ---------- Chapters & topics ---------- */
+    function renderChapters() {
+      const chapters = chaptersOfClass();
+      const className = CLASSES.find((c) => c.id === adminState.classId)?.name || "";
+      $a("adminContent").innerHTML = `
+        <h2>${esc(className)}: Chapters &amp; Topics</h2>
+        <div class="admin-item">
+          <h4>Add chapter</h4>
+          <div class="admin-row">
+            <input type="text" id="newChName" placeholder="Chapter name" autocomplete="off">
+            <input type="text" id="newChIcon" placeholder="Icon (short symbol)" autocomplete="off" style="max-width:140px">
+          </div>
+          <div class="admin-row">
+            <input type="text" id="newChIntro" placeholder="Short intro sentence" autocomplete="off">
+          </div>
+          <button class="btn primary" id="addChBtn" type="button">Add Chapter</button>
+        </div>
+        ${chapters.map((ch, ci) => `
+          <div class="admin-item">
+            <div class="admin-row">
+              <input type="text" value="${esc(ch.name)}" data-edit="ch-name" data-ci="${ci}" aria-label="Chapter name">
+              <input type="text" value="${esc(ch.icon || "")}" data-edit="ch-icon" data-ci="${ci}" aria-label="Icon" style="max-width:140px">
+              <button class="btn ghost" type="button" data-del-ch="${ci}">Delete chapter</button>
+            </div>
+            <div class="admin-row">
+              <input type="text" value="${esc(ch.intro || "")}" data-edit="ch-intro" data-ci="${ci}" aria-label="Intro">
+            </div>
+            <p class="hint">Topics (one per line, name only):</p>
+            <textarea rows="3" data-edit="ch-topics" data-ci="${ci}" aria-label="Topics">${esc((ch.topics || []).map((t) => t.name).join("\n"))}</textarea>
+            <button class="btn ghost" type="button" data-save-ch="${ci}">Save chapter</button>
+          </div>`).join("") || '<p class="empty">No chapters for this class yet.</p>'}`;
+
+      $a("addChBtn").addEventListener("click", () => {
+        const name = $a("newChName").value.trim();
+        if (!name) return msg("Please enter a chapter name.");
+        chapters.push({
+          id: uid(adminState.classId),
+          name,
+          icon: $a("newChIcon").value.trim() || "•",
+          intro: $a("newChIntro").value.trim(),
+          objectives: [], definitions: [], formulas: [],
+          topics: [],
+          summary: ""
+        });
+        persist(); render(); msg("Chapter added.");
+      });
+
+      $a("adminContent").querySelectorAll("[data-del-ch]").forEach((b) => b.addEventListener("click", () => {
+        if (!confirm("Delete this chapter and its MCQs?")) return;
+        const ch = chapters[Number(b.dataset.delCh)];
+        delete work.chapterMcqs[ch.id];
+        chapters.splice(Number(b.dataset.delCh), 1);
+        persist(); render(); msg("Chapter deleted.");
+      }));
+
+      $a("adminContent").querySelectorAll("[data-save-ch]").forEach((b) => b.addEventListener("click", () => {
+        const ci = Number(b.dataset.saveCh);
+        const ch = chapters[ci];
+        const root = b.closest(".admin-item");
+        ch.name = root.querySelector('[data-edit="ch-name"]').value.trim() || ch.name;
+        ch.icon = root.querySelector('[data-edit="ch-icon"]').value.trim() || "•";
+        ch.intro = root.querySelector('[data-edit="ch-intro"]').value.trim();
+        const names = root.querySelector('[data-edit="ch-topics"]').value.split("\n").map((x) => x.trim()).filter(Boolean);
+        ch.topics = names.map((n) => {
+          const existing = (ch.topics || []).find((t) => t.name === n);
+          return existing || { id: uid(ch.id), name: n };
+        });
+        persist(); msg("Chapter saved.");
+      }));
+    }
+
+    /* ---------- Lessons ---------- */
+    function renderLessons() {
+      const chapters = chaptersOfClass();
+      const topics = chapters.flatMap((ch) => (ch.topics || []).map((t) => ({ ...t, chapterName: ch.name })));
+      if (!topics.length) {
+        $a("adminContent").innerHTML = `<h2>Lessons</h2><p class="empty">Add a chapter with topics first (Chapters &amp; Topics).</p>`;
+        return;
+      }
+      const selected = adminState.topicId && topics.find((t) => t.id === adminState.topicId) ? adminState.topicId : topics[0].id;
+      adminState.topicId = selected;
+      const lessons = getLessonsForTopic(selected);
+      const current = work.lessons[selected] || lessons;
+
+      $a("adminContent").innerHTML = `
+        <h2>Lessons</h2>
+        <div class="admin-row">
+          <select id="lessonTopic" aria-label="Topic">
+            ${topics.map((t) => `<option value="${t.id}" ${t.id === selected ? "selected" : ""}>${esc(t.chapterName)} → ${esc(t.name)}</option>`).join("")}
+          </select>
+        </div>
+        ${current.map((l, i) => `
+          <div class="admin-item">
+            <h4>Lesson ${i + 1}</h4>
+            <div class="admin-row"><input type="text" value="${esc(l.problem)}" data-f="problem" data-i="${i}" placeholder="Problem"></div>
+            <div class="admin-row"><input type="text" value="${esc(l.given)}" data-f="given" data-i="${i}" placeholder="Given"><input type="text" value="${esc(l.find)}" data-f="find" data-i="${i}" placeholder="Find"></div>
+            <div class="admin-row"><textarea rows="2" data-f="formula" data-i="${i}" placeholder="Formula">${esc(l.formula)}</textarea></div>
+            <div class="admin-row"><textarea rows="4" data-f="steps" data-i="${i}" placeholder="Steps (one per line)">${esc((l.steps || []).join("\n"))}</textarea></div>
+            <div class="admin-row"><textarea rows="3" data-f="explanation" data-i="${i}" placeholder="Explanation">${esc(l.explanation)}</textarea></div>
+            <div class="admin-row"><input type="text" value="${esc(l.answer)}" data-f="answer" data-i="${i}" placeholder="Final answer"><input type="text" value="${esc(l.trick)}" data-f="trick" data-i="${i}" placeholder="Tip"></div>
+            <div class="solver-actions">
+              <button class="btn primary" type="button" data-save-l="${i}">Save lesson</button>
+              <button class="btn ghost" type="button" data-del-l="${i}">Delete lesson</button>
+            </div>
+          </div>`).join("")}
+        <button class="btn ghost" type="button" id="addLessonBtn">+ Add lesson</button>`;
+
+      $a("lessonTopic").addEventListener("change", (e) => { adminState.topicId = e.target.value; render(); });
+
+      const readLesson = (i) => {
+        const root = $a("adminContent").querySelectorAll(".admin-item")[i];
+        const v = (f) => root.querySelector(`[data-f="${f}"]`).value.trim();
+        return {
+          problem: v("problem"), given: v("given"), find: v("find"), formula: v("formula"),
+          steps: v("steps").split("\n").map((x) => x.trim()).filter(Boolean),
+          explanation: v("explanation"), answer: v("answer"), trick: v("trick")
+        };
+      };
+
+      $a("adminContent").querySelectorAll("[data-save-l]").forEach((b) => b.addEventListener("click", () => {
+        const i = Number(b.dataset.saveL);
+        const list = (work.lessons[selected] || lessons.slice()).slice();
+        list[i] = readLesson(i);
+        work.lessons[selected] = list;
+        persist(); msg("Lesson saved.");
+      }));
+
+      $a("adminContent").querySelectorAll("[data-del-l]").forEach((b) => b.addEventListener("click", () => {
+        if (!confirm("Delete this lesson?")) return;
+        const list = (work.lessons[selected] || lessons.slice()).slice();
+        list.splice(Number(b.dataset.delL), 1);
+        work.lessons[selected] = list;
+        persist(); render(); msg("Lesson deleted.");
+      }));
+
+      $a("addLessonBtn").addEventListener("click", () => {
+        const list = (work.lessons[selected] || lessons.slice()).slice();
+        list.push({ problem: "New problem", given: "", find: "", formula: "", steps: [], explanation: "", answer: "", trick: "" });
+        work.lessons[selected] = list;
+        persist(); render(); msg("Blank lesson added. Fill it in and save.");
+      });
+    }
+
+    /* ---------- Chapter MCQs ---------- */
+    function renderMcqs() {
+      const chapters = chaptersOfClass();
+      if (!chapters.length) {
+        $a("adminContent").innerHTML = `<h2>Chapter MCQs</h2><p class="empty">Add a chapter first.</p>`;
+        return;
+      }
+      const chId = adminState.mcqChapterId && chapters.find((c) => c.id === adminState.mcqChapterId) ? adminState.mcqChapterId : chapters[0].id;
+      adminState.mcqChapterId = chId;
+      const set = work.chapterMcqs[chId] || getChapterMcqs(chId) || { easy: [], medium: [], advanced: [] };
+      const diff = adminState.mcqDifficulty;
+      const list = set[diff] || [];
+
+      $a("adminContent").innerHTML = `
+        <h2>Chapter MCQs</h2>
+        <div class="admin-row">
+          <select id="mcqChapterSel" aria-label="Chapter">
+            ${chapters.map((c) => `<option value="${c.id}" ${c.id === chId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+          </select>
+          <select id="mcqDiffSel" aria-label="Difficulty">
+            ${["easy", "medium", "advanced"].map((d) => `<option value="${d}" ${d === diff ? "selected" : ""}>${d[0].toUpperCase() + d.slice(1)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="admin-item">
+          <h4>Add question (${esc(diff)})</h4>
+          <div class="admin-row"><input type="text" id="qText" placeholder="Question text"></div>
+          <div class="admin-row"><input type="text" id="qA" placeholder="Option A"><input type="text" id="qB" placeholder="Option B"></div>
+          <div class="admin-row"><input type="text" id="qC" placeholder="Option C"><input type="text" id="qD" placeholder="Option D"></div>
+          <div class="admin-row">
+            <select id="qAns" aria-label="Correct option">
+              <option value="0">Correct: A</option><option value="1">Correct: B</option>
+              <option value="2">Correct: C</option><option value="3">Correct: D</option>
+            </select>
+          </div>
+          <div class="admin-row"><textarea rows="2" id="qExp" placeholder="Explanation (why it is correct)"></textarea></div>
+          <div class="admin-row"><textarea rows="2" id="qSteps" placeholder="Steps (one per line, optional)"></textarea></div>
+          <button class="btn primary" type="button" id="addQBtn">Add Question</button>
+        </div>
+        ${list.map((q, i) => `
+          <div class="admin-item">
+            <p><strong>${i + 1}.</strong> ${esc(q.q)}</p>
+            <p class="hint">${q.options.map((o, k) => (k === q.answer ? "<strong>" : "") + LETTERS_A[k] + ". " + esc(o) + (k === q.answer ? "</strong>" : "")).join(" &nbsp;|&nbsp; ")}</p>
+            <p class="hint">${esc(q.explanation)}</p>
+            <button class="btn ghost" type="button" data-del-q="${i}">Delete question</button>
+          </div>`).join("") || '<p class="empty">No questions in this difficulty yet.</p>'}`;
+
+      $a("mcqChapterSel").addEventListener("change", (e) => { adminState.mcqChapterId = e.target.value; render(); });
+      $a("mcqDiffSel").addEventListener("change", (e) => { adminState.mcqDifficulty = e.target.value; render(); });
+
+      $a("addQBtn").addEventListener("click", () => {
+        const q = $a("qText").value.trim();
+        const opts = ["qA", "qB", "qC", "qD"].map((id) => $a(id).value.trim());
+        if (!q || opts.some((o) => !o)) return msg("Please fill the question and all four options.");
+        const next = { easy: [], medium: [], advanced: [], ...JSON.parse(JSON.stringify(set)) };
+        next[diff] = (next[diff] || []).concat([{
+          q, options: opts, answer: Number($a("qAns").value),
+          explanation: $a("qExp").value.trim(),
+          steps: $a("qSteps").value.split("\n").map((x) => x.trim()).filter(Boolean)
+        }]);
+        work.chapterMcqs[chId] = next;
+        persist(); render(); msg("Question added.");
+      });
+
+      $a("adminContent").querySelectorAll("[data-del-q]").forEach((b) => b.addEventListener("click", () => {
+        if (!confirm("Delete this question?")) return;
+        const next = JSON.parse(JSON.stringify(set));
+        next[diff].splice(Number(b.dataset.delQ), 1);
+        work.chapterMcqs[chId] = next;
+        persist(); render(); msg("Question deleted.");
+      }));
+    }
+
+    const LETTERS_A = ["A", "B", "C", "D"];
+
+    /* ---------- Import / export / reset ---------- */
+    $a("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(work, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "math-genius-pro-data.json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    $a("importFile").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          work = {
+            curriculum: data.curriculum || JSON.parse(JSON.stringify(CURRICULUM)),
+            lessons: data.lessons || {},
+            chapterMcqs: data.chapterMcqs || {}
+          };
+          persist(); render(); msg("Data imported.");
+        } catch (err) { msg("That file is not valid JSON."); }
+      };
+      reader.readAsText(file);
+    });
+
+    $a("resetBtn").addEventListener("click", () => {
+      if (!confirm("Remove all admin changes and return to the built-in defaults?")) return;
+      try { localStorage.removeItem(CURRICULUM_STORE_KEY); } catch (e) { /* ignore */ }
+      work = loadWorking();
+      render(); msg("Defaults restored.");
+    });
+
+    /* ---------- Section switcher ---------- */
+    document.querySelectorAll("[data-section]").forEach((b) => b.addEventListener("click", () => {
+      adminState.section = b.dataset.section;
+      render();
+    }));
+
+    renderClassList();
+    render();
+  </script>
+</body>
+</html>
