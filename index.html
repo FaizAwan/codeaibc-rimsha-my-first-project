@@ -67,7 +67,7 @@
           <p class="hint">Measured by learning activity (lessons opened), not test scores.</p>
         </div>
         <div class="card">
-          <h3>Saved Lessons</h3>
+          <h3>Recently Opened & Saved Lessons</h3>
           <ul id="savedPreview" class="list"></ul>
         </div>
       </div>
@@ -101,9 +101,16 @@
         <div class="input-row">
           <input type="text" id="problemInput" placeholder="Type a math problem..." autocomplete="off">
           <button id="solveBtn" class="btn primary">Solve</button>
+          <button id="uploadBtn" class="btn ghost" type="button">Upload Image</button>
         </div>
-        <p class="hint">Image upload needs a server-side OCR service, so it is not available in this static version. Type the question instead.</p>
+        <p class="hint" id="uploadNote">Image upload needs a server-side OCR service, so it is not available in this static version. Type the question instead.</p>
         <p id="inputError" class="error" hidden></p>
+        <div class="solver-actions">
+          <div class="lang-toggle" role="group" aria-label="Explanation language">
+            <button type="button" id="langEn" class="on">English</button>
+            <button type="button" id="langUr">Roman Urdu</button>
+          </div>
+        </div>
       </div>
 
       <div class="card solution" id="solutionCard" hidden>
@@ -122,7 +129,11 @@
         <div class="block trick" id="blockTrick"><h4>9. Shortcut / Trick</h4><div id="trickText"></div></div>
         <div class="block" id="blockVerify"><h4>10. Answer Verification</h4><div id="verifyText"></div><button id="checkBtn" class="btn ghost">Double-check</button><p id="checkText" class="check-text" hidden></p></div>
         <div class="block final" id="blockFinal"><h4>11. Final Answer</h4><div id="finalText" class="final-answer"></div></div>
-        <button class="btn ghost" id="saveSolveBtn">Save this solution</button>
+        <div class="solver-actions">
+          <button class="btn ghost" id="copySolveBtn" type="button">Copy solution</button>
+          <button class="btn ghost" id="saveSolveBtn" type="button">Save this solution</button>
+          <span class="copy-ok" id="copyOk" hidden>Copied!</span>
+        </div>
       </div>
     </section>
 
