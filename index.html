@@ -1,105 +1,111 @@
 <!DOCTYPE html>
-<html lang="ur">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jinnah School | Home</title>
-  <meta name="description" content="Jinnah School - quality education, caring teachers and a safe learning environment for every child." />
-  <link rel="stylesheet" href="css/style.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Math Teacher - Learn Math from Zero to Advanced</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="site-header">
-    <div class="container nav-wrap">
-      <a href="index.html" class="brand">
-        <span class="brand-logo">JS</span>
-        <span class="brand-name">Jinnah School</span>
-      </a>
-      <button class="nav-toggle" aria-label="Menu kholen" aria-expanded="false" aria-controls="main-nav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav id="main-nav" class="main-nav">
-        <a href="index.html" class="active">Home</a>
-        <a href="about.html">About</a>
-        <a href="academics.html">Academics</a>
-        <a href="admissions.html">Admissions</a>
-        <a href="scholarships.html">Scholarships</a>
-        <a href="contact.html">Contact</a>
-      </nav>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">∑</span>
+      <div>
+        <h1>Math Teacher</h1>
+        <p class="tagline">Easy English & اردو • Zero to Advanced</p>
+      </div>
+    </div>
+    <div class="progress-box">
+      <span id="progressText">Solved: 0 / 0</span>
+      <div class="progress-bar"><div id="progressFill"></div></div>
     </div>
   </header>
 
-  <main>
-    <section class="hero">
-      <div class="container hero-inner">
-        <div class="hero-text reveal">
-          <p class="eyebrow">Admissions open 2025</p>
-          <h1>Har bachay ki salahiyat ko roshan karna</h1>
-          <p class="lead">Mehfooz mahol, qabil asatza aur jadid nisaab ke saath hum aap ke bachchon ka mustaqbil sanwarte hain.</p>
-          <div class="hero-actions">
-            <a href="admissions.html" class="btn btn-primary">Admission Apply Karein</a>
-            <a href="scholarships.html" class="btn btn-ghost">Scholarship Dekhein</a>
+  <div class="layout">
+    <!-- Sidebar: topics -->
+    <aside class="sidebar">
+      <h2>Topics</h2>
+      <ul id="topicList" class="topic-list"></ul>
+    </aside>
+
+    <main class="main">
+      <!-- Free calculator / input -->
+      <section class="card input-card">
+        <h2>Ask Your Own Problem</h2>
+        <p class="hint">Examples: <code>2+3*4</code>, <code>25% of 80</code>, <code>x^2 - 5x + 6 = 0</code></p>
+        <div class="input-row">
+          <input type="text" id="problemInput" placeholder="Type a math problem here..." autocomplete="off">
+          <button id="solveBtn" class="btn primary">Solve</button>
+        </div>
+        <p id="inputError" class="error" hidden></p>
+      </section>
+
+      <!-- Topic intro -->
+      <section class="card" id="topicIntro">
+        <h2 id="topicTitle">Welcome!</h2>
+        <p id="topicDesc">Pick a topic from the left to start learning. Each lesson is solved step by step.</p>
+      </section>
+
+      <!-- Solution output -->
+      <section class="card solution" id="solutionCard" hidden>
+        <div class="problem-head">
+          <h2>Problem</h2>
+          <p id="problemText" class="problem-text"></p>
+        </div>
+
+        <div class="block" id="blockGiven">
+          <h3>1. Given Information</h3>
+          <div id="givenText"></div>
+        </div>
+        <div class="block" id="blockFind">
+          <h3>2. What We Need to Find</h3>
+          <div id="findText"></div>
+        </div>
+        <div class="block" id="blockFormula">
+          <h3>3. Formula</h3>
+          <div id="formulaText" class="formula"></div>
+        </div>
+        <div class="block" id="blockSteps">
+          <h3>4. Step-by-Step Solution</h3>
+          <ol id="stepsList" class="steps"></ol>
+        </div>
+        <div class="block urdu" id="blockUrdu">
+          <h3>5. Easy Explanation in Urdu</h3>
+          <div id="urduText"></div>
+        </div>
+        <div class="block final" id="blockFinal">
+          <h3>6. Final Answer</h3>
+          <div id="finalText" class="final-answer"></div>
+          <button id="checkBtn" class="btn ghost">Double-check ✓</button>
+          <p id="checkText" class="check-text" hidden></p>
+        </div>
+        <div class="block trick" id="blockTrick">
+          <h3>7. Short Trick</h3>
+          <div id="trickText"></div>
+        </div>
+
+        <div class="practice">
+          <h3>Try It Yourself 🎯</h3>
+          <p id="practiceQ"></p>
+          <div class="input-row">
+            <input type="text" id="practiceInput" placeholder="Your answer..." autocomplete="off">
+            <button id="practiceBtn" class="btn primary">Check</button>
           </div>
+          <p id="practiceFeedback" class="feedback"></p>
         </div>
-        <div class="hero-card reveal" aria-hidden="true">
-          <div class="stat"><strong data-count="1200">0</strong><span>Students</span></div>
-          <div class="stat"><strong data-count="85">0</strong><span>Teachers</span></div>
-          <div class="stat"><strong data-count="20">0</strong><span>Saal ka Tajurba</span></div>
-        </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="section">
-      <div class="container">
-        <h2 class="section-title">Hamari Khasiyatien</h2>
-        <div class="cards">
-          <article class="card reveal">
-            <div class="card-icon">🎓</div>
-            <h3>Qabil Asatza</h3>
-            <p>Tajurba kar aur tarbiyat-yafta teachers har class mein rehnumai karte hain.</p>
-          </article>
-          <article class="card reveal">
-            <div class="card-icon">🛡️</div>
-            <h3>Mehfooz Mahol</h3>
-            <p>CCTV nigrani, trained staff aur hifazati nizam ke saath bachon ki hifazat yaqeeni.</p>
-          </article>
-          <article class="card reveal">
-            <div class="card-icon">💻</div>
-            <h3>Jadid Nisaab</h3>
-            <p>Computer, science aur sports ki ilmi tarbiyat ke saath mukammal taleem.</p>
-          </article>
-        </div>
-      </div>
-    </section>
+      <!-- Mistake correction -->
+      <section class="card" id="mistakeCard" hidden>
+        <h2>Mistake Corrector</h2>
+        <p id="mistakeText"></p>
+      </section>
+    </main>
+  </div>
 
-    <section class="section section-alt">
-      <div class="container split">
-        <div class="reveal">
-          <h2 class="section-title left">Principal ka Paigham</h2>
-          <p>Hamara maqsad sirf nambar lena nahi, balkay ek ba-kirdar aur khud-aitmad insaan tayyar karna hai. Hum walidain ke saath mil kar bachon ki parwarish karte hain.</p>
-          <p class="signature">— Principal, Jinnah School</p>
-        </div>
-        <div class="quote-box reveal">
-          <p>"Taleem wo chirag hai jo har ghar ko roshan kar sakta hai."</p>
-        </div>
-      </div>
-    </section>
+  <footer class="footer">Keep practising every day. Mathematics becomes easy with patience! 🌱 • ریاضی روزانہ کی مشق سے آسان ہوتی ہے۔</footer>
 
-    <section class="section cta">
-      <div class="container cta-inner reveal">
-        <h2>Aaj hi apne bachay ka dakhla bhejein</h2>
-        <p>Seats limited hain. Abhi enquiry karein aur mazeed maloomat hasil karein.</p>
-        <a href="contact.html" class="btn btn-primary">Rabta Karein</a>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <p>&copy; <span id="year"></span> Jinnah School. Tamam huqooq mehfooz hain.</p>
-      <p>Phone: 0300-0000000 | Email: info@jinnahschool.edu.pk</p>
-    </div>
-  </footer>
-
-  <script src="js/main.js"></script>
+  <script src="js/solver.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
