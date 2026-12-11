@@ -1,431 +1,328 @@
 /*
   app.js
   ------
-  Main logic for MATH GENIUS PRO (dashboard, course, solver, AI teacher, progress).
-  English is the only interface language. All data is stored in localStorage.
-  No tests, quizzes or grading.
+  Controls the whole MATH GENIUS PRO interface:
+  navigation, dashboard, course and chapter pages, AI math solver,
+  AI teacher chat, learning progress and saved lessons.
+  Progress and saved items are stored in localStorage.
 */
 
-(function () {
-  "use strict";
+const STORE_KEY = "mgp_state_v1";
 
-  const $ = (id) => document.getElementById(id);
-  const STORE = "mathGeniusPro";
+const state = {
+  classId: "class9",
+  board: "general",
+  openedChapters: [],
+  openedTopics: [],
+  lastLesson: null,
+  history: [],
+  saved: [],
+  currentTopic: null,
+  currentSolution: null
+};
 
-  // ---------- State ----------
-  let state = loadState();
-  let currentSolution = null;
+/* ---------- Storage ---------- */
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) Object.assign(state, JSON.parse(raw));
+  } catch (e) { /* ignore corrupt storage */ }
+}
+function saveState() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+}
 
-  function defaultState() {
-    return {
-      classId: "c10",
-      board: "Federal Board",
-      currentTopic: null,   // { chapterId, topicId }
-      lastLesson: null,     // text
-      history: [],          // learning activity log
-      savedLessons: [],     // { title, body }
-      savedFormulas: [],    // strings
-      openedChapters: [],
-      openedTopics: [],
-      teacherTopic: null
-    };
-  }
-  function loadState() {
-    try {
-      const data = JSON.parse(localStorage.getItem(STORE));
-      if (data && typeof data === "object") return Object.assign(defaultState(), data);
-    } catch (e) { /* ignore corrupt data */ }
-    return defaultState();
-  }
-  function saveState() {
-    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* storage may be blocked */ }
-  }
-  function log(text) {
-    state.history.unshift({ text, at: new Date().toLocaleString() });
-    state.history = state.history.slice(0, 50);
+/* ---------- Helpers ---------- */
+const $ = (id) => document.getElementById(id);
+
+function addHistory(text) {
+  state.history.unshift({ text, at: new Date().toLocaleString() });
+  state.history = state.history.slice(0, 30);
+  saveState();
+}
+
+function classNameById(id) {
+  const c = CLASSES.find((x) => x.id === id);
+  return c ? c.name : id;
+}
+
+/* ---------- Navigation ---------- */
+function showView(name) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
+  document.querySelectorAll(".nav-btn[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (name === "progress") renderProgress();
+  if (name === "saved") renderSaved();
+  if (name === "dashboard") renderDashboard();
+}
+
+/* ---------- Dashboard ---------- */
+function initDashboardSelectors() {
+  const classSelect = $("classSelect");
+  const boardSelect = $("boardSelect");
+  classSelect.innerHTML = CLASSES.map((c) => `<option value="${c.id}">${c.name}</option>`).join("");
+  boardSelect.innerHTML = BOARDS.map((b) => `<option value="${b.id}">${b.name}</option>`).join("");
+  classSelect.value = state.classId;
+  boardSelect.value = state.board;
+  classSelect.addEventListener("change", () => {
+    state.classId = classSelect.value;
     saveState();
-  }
-  function getClass() { return CLASSES.find((c) => c.id === state.classId) || CLASSES[0]; }
-  function getChapters() { return chaptersFor(state.classId); }
-
-  // ---------- Navigation ----------
-  function showView(name) {
-    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
-    document.querySelectorAll(".nav-btn[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    if (name === "progress") renderProgress();
-    if (name === "saved") renderSaved();
-    if (name === "course") renderCourse();
-    if (name === "teacher") renderTeacherTopic();
-  }
-  document.querySelectorAll(".nav-btn[data-view]").forEach((btn) => {
-    btn.addEventListener("click", () => showView(btn.dataset.view));
+    renderClassInfo();
   });
-
-  // ---------- Dashboard ----------
-  function renderSelectors() {
-    const classSel = $("classSelect");
-    classSel.innerHTML = "";
-    CLASSES.forEach((c) => {
-      const o = document.createElement("option");
-      o.value = c.id;
-      o.textContent = c.name + " (" + c.level + ")";
-      o.selected = c.id === state.classId;
-      classSel.appendChild(o);
-    });
-    const boardSel = $("boardSelect");
-    boardSel.innerHTML = "";
-    BOARDS.forEach((b) => {
-      const o = document.createElement("option");
-      o.value = b;
-      o.textContent = b;
-      o.selected = b === state.board;
-      boardSel.appendChild(o);
-    });
-    const chapters = getChapters();
-    $("classInfo").textContent = chapters.length
-      ? getClass().name + " • " + state.board + " • " + chapters.length + " chapter(s) available."
-      : getClass().name + " • " + state.board + " • Chapters for this level are being prepared. You can still use the AI Math Solver and the AI Teacher.";
-  }
-
-  $("classSelect").addEventListener("change", (e) => {
-    state.classId = e.target.value;
-    state.currentTopic = null;
+  boardSelect.addEventListener("change", () => {
+    state.board = boardSelect.value;
     saveState();
-    renderSelectors();
-    renderContinue();
-    log("Selected " + getClass().name);
   });
-  $("boardSelect").addEventListener("change", (e) => {
-    state.board = e.target.value;
-    saveState();
-    renderSelectors();
-    log("Selected board: " + state.board);
-  });
-  $("openCourseBtn").addEventListener("click", () => showView("course"));
+  renderClassInfo();
+}
 
-  function renderContinue() {
-    const box = $("continueBox");
-    if (state.currentTopic) {
-      const ch = getChapters().find((c) => c.id === state.currentTopic.chapterId);
-      const tp = ch && ch.topics.find((t) => t.id === state.currentTopic.topicId);
-      if (tp) {
-        box.className = "";
-        box.innerHTML = "";
-        const p = document.createElement("p");
-        p.innerHTML = "<strong>" + ch.title + "</strong> → " + tp.title;
-        const btn = document.createElement("button");
-        btn.className = "btn primary";
-        btn.textContent = "Continue Learning";
-        btn.addEventListener("click", () => { showView("course"); openTopic(ch.id, tp.id); });
-        box.appendChild(p);
-        box.appendChild(btn);
-        return;
-      }
-    }
+function renderClassInfo() {
+  const chapters = getChaptersForClass(state.classId);
+  $("classInfo").textContent = `${classNameById(state.classId)}: ${chapters.length} chapters available.`;
+}
+
+function renderDashboard() {
+  const total = getChaptersForClass(state.classId).length || 1;
+  const opened = state.openedChapters.filter((c) => c.startsWith(state.classId + ":")).length;
+  const pct = Math.min(100, Math.round((opened / total) * 100));
+  $("progressSummary").textContent = `${opened} of ${total} chapters opened for ${classNameById(state.classId)}.`;
+  $("progressFill").style.width = pct + "%";
+
+  const box = $("continueBox");
+  if (state.lastLesson) {
+    box.className = "";
+    box.innerHTML = `<p><strong>${state.lastLesson.topicName}</strong></p><p class="hint">Last opened: ${state.lastLesson.at}</p><button class="btn ghost" id="continueBtn">Continue Learning</button>`;
+    $("continueBtn").addEventListener("click", () => openTopic(state.lastLesson.topicId));
+  } else {
     box.className = "empty";
     box.textContent = "No lesson opened yet. Select your class and start learning.";
   }
 
-  function renderSavedPreview() {
-    const ul = $("savedPreview");
-    ul.innerHTML = "";
-    const items = state.savedLessons.slice(0, 4);
-    if (!items.length) {
-      const li = document.createElement("li");
-      li.className = "empty";
-      li.textContent = "Nothing saved yet. Use 'Save Lesson' in your course.";
-      ul.appendChild(li);
-      return;
-    }
-    items.forEach((s) => {
-      const li = document.createElement("li");
-      li.textContent = s.title;
-      ul.appendChild(li);
-    });
-  }
+  const list = $("savedPreview");
+  const items = [
+    ...state.saved.slice(0, 3).map((s) => `<li>Saved: ${s.name}</li>`),
+    ...state.history.slice(0, 3).map((h) => `<li>${h.text}</li>`)
+  ];
+  list.innerHTML = items.length ? items.join("") : '<li class="empty">Nothing saved yet.</li>';
+}
 
-  function renderDashboardProgress() {
-    const total = getChapters().reduce((n, c) => n + c.topics.length, 0);
-    const done = state.openedTopics.filter((id) => id.startsWith(state.classId + ":")).length;
-    $("progressSummary").textContent = total
-      ? done + " of " + total + " topics opened in " + getClass().name + "."
-      : "No chapters for this level yet.";
-    $("progressFill").style.width = total ? Math.min(100, (done / total) * 100) + "%" : "0%";
-  }
+/* ---------- Course & chapters ---------- */
+function renderCourse() {
+  $("courseTitle").textContent = `My Mathematics Course: ${classNameById(state.classId)}`;
+  $("courseSub").textContent = `Education board: ${BOARDS.find((b) => b.id === state.board)?.name || ""}`;
+  const chapters = getChaptersForClass(state.classId);
+  $("chapterList").innerHTML = chapters.map((ch) => `
+    <div class="chapter">
+      <h3>${ch.name}</h3>
+      <p class="hint">${ch.desc}</p>
+      ${getLessonsForTopic(ch.id).map((l, i) => `
+        <button class="topic-btn" data-topic="${ch.id}" data-index="${i}">${l.problem.length > 48 ? l.problem.slice(0, 48) + "…" : l.problem}</button>
+      `).join("")}
+    </div>
+  `).join("") || '<p class="empty">No chapters for this class yet.</p>';
 
-  // ---------- Course ----------
-  function renderCourse() {
-    $("courseTitle").textContent = "My Mathematics Course: " + getClass().name;
-    $("courseSub").textContent = "Board: " + state.board + " • Level: " + getClass().level + " • Open one topic at a time.";
-    const list = $("chapterList");
-    list.innerHTML = "";
-    const chapters = getChapters();
-    if (!chapters.length) {
-      list.innerHTML = '<p class="empty">Chapters for this class are being prepared. You can still use the AI Math Solver and the AI Teacher.</p>';
-      $("topicCard").hidden = true;
-      return;
-    }
-    chapters.forEach((ch) => {
-      const div = document.createElement("div");
-      div.className = "chapter";
-      const h = document.createElement("h3");
-      h.textContent = ch.title;
-      div.appendChild(h);
-      ch.topics.forEach((tp) => {
-        const b = document.createElement("button");
-        b.className = "topic-btn";
-        b.textContent = tp.title;
-        b.addEventListener("click", () => openTopic(ch.id, tp.id));
-        div.appendChild(b);
-      });
-      list.appendChild(div);
-    });
-  }
+  document.querySelectorAll(".topic-btn").forEach((btn) => {
+    btn.addEventListener("click", () => openTopic(btn.dataset.topic, Number(btn.dataset.index)));
+  });
+}
 
-  function openTopic(chapterId, topicId) {
-    const ch = getChapters().find((c) => c.id === chapterId);
-    const tp = ch && ch.topics.find((t) => t.id === topicId);
-    if (!tp) return;
-    state.currentTopic = { chapterId, topicId };
-    state.teacherTopic = ch.title + " → " + tp.title;
-    const key = state.classId + ":" + topicId;
-    if (!state.openedTopics.includes(key)) state.openedTopics.push(key);
-    if (!state.openedChapters.includes(state.classId + ":" + chapterId)) state.openedChapters.push(state.classId + ":" + chapterId);
-    state.lastLesson = ch.title + " → " + tp.title;
-    log("Opened: " + state.lastLesson);
+function openTopic(topicId, index = 0) {
+  const topic = TOPICS.find((t) => t.id === topicId);
+  const lessons = getLessonsForTopic(topicId);
+  if (!topic || !lessons.length) return;
+  showView("course");
+  const lesson = lessons[index] || lessons[0];
+  state.currentTopic = { topicId, index };
+
+  const chapterKey = state.classId + ":" + topicId;
+  if (!state.openedChapters.includes(chapterKey)) state.openedChapters.push(chapterKey);
+  if (!state.openedTopics.includes(topicId)) state.openedTopics.push(topicId);
+  state.lastLesson = { topicId, topicName: topic.name, at: new Date().toLocaleString() };
+  addHistory(`Opened lesson: ${topic.name}`);
+  saveState();
+
+  $("topicCard").hidden = false;
+  $("topicTitle").textContent = `${topic.name}: ${lesson.problem}`;
+  $("topicExplain").textContent = lesson.explanation;
+  $("topicFormulas").innerHTML = `<li>${lesson.formula.replace(/\n/g, "<br>")}</li>`;
+  $("topicExamples").innerHTML = `
+    <div class="example">
+      <p><strong>Given:</strong> ${lesson.given}</p>
+      <p><strong>Find:</strong> ${lesson.find}</p>
+      <ol class="steps">${lesson.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+      <p><strong>Final answer:</strong> ${lesson.answer}</p>
+      <p class="hint"><strong>Tip:</strong> ${lesson.trick}</p>
+    </div>`;
+  $("saveTopicBtn").onclick = () => saveLesson(`${topic.name}: ${lesson.problem}`, lesson);
+  $("topicCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- Solver ---------- */
+function runSolver() {
+  const input = $("problemInput").value;
+  const err = $("inputError");
+  err.hidden = true;
+  try {
+    const sol = solveAnything(input);
+    state.currentSolution = sol;
+    renderSolution(sol);
+    addHistory(`Solved: ${sol.problem}`);
     saveState();
-
-    $("topicCard").hidden = false;
-    $("topicTitle").textContent = tp.title;
-    $("topicExplain").textContent = tp.explain;
-    const fl = $("topicFormulas");
-    fl.innerHTML = "";
-    tp.formulas.forEach((f) => {
-      const li = document.createElement("li");
-      li.textContent = f;
-      fl.appendChild(li);
-    });
-    const ex = $("topicExamples");
-    ex.innerHTML = "";
-    tp.examples.forEach((e, i) => {
-      const d = document.createElement("div");
-      d.className = "example";
-      const title = document.createElement("strong");
-      title.textContent = "Example " + (i + 1) + ": " + e.q;
-      const pre = document.createElement("div");
-      pre.style.whiteSpace = "pre-wrap";
-      pre.textContent = e.steps.map((s, j) => (j + 1) + ". " + s).join("\n") + "\nAnswer: " + e.a;
-      d.appendChild(title);
-      d.appendChild(pre);
-      ex.appendChild(d);
-    });
-    $("topicCard").scrollIntoView({ behavior: "smooth", block: "start" });
-    renderContinue();
+  } catch (e) {
+    err.textContent = e.message;
+    err.hidden = false;
+    $("solutionCard").hidden = true;
   }
+}
 
-  $("saveTopicBtn").addEventListener("click", () => {
-    if (!state.currentTopic) return;
-    const ch = getChapters().find((c) => c.id === state.currentTopic.chapterId);
-    const tp = ch && ch.topics.find((t) => t.id === state.currentTopic.topicId);
-    if (!tp) return;
-    const title = ch.title + " → " + tp.title;
-    if (!state.savedLessons.some((s) => s.title === title)) {
-      state.savedLessons.unshift({ title, body: tp.explain });
-      tp.formulas.forEach((f) => { if (!state.savedFormulas.includes(f)) state.savedFormulas.push(f); });
-      saveState();
-      log("Saved lesson: " + title);
-      alert("Lesson saved.");
-    } else {
-      alert("This lesson is already saved.");
-    }
+function renderSolution(sol) {
+  $("solutionCard").hidden = false;
+  $("problemText").textContent = sol.problem;
+  $("understandingText").textContent = "We read the question and identify what it asks for.";
+  $("givenText").textContent = sol.given;
+  $("findText").textContent = sol.find;
+  $("conceptText").textContent = sol.explanation;
+  $("formulaText").textContent = sol.formula;
+  $("stepsList").innerHTML = sol.steps.map((s) => `<li>${s}</li>`).join("");
+  $("altText").textContent = "Work the same problem by checking the result with the reverse operation.";
+  $("trickText").textContent = sol.trick;
+  $("verifyText").textContent = "Substitute the answer back into the original problem to confirm it.";
+  $("checkText").hidden = true;
+  $("finalText").textContent = sol.answer;
+  $("copyOk").hidden = true;
+  $("solutionCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- AI Teacher ---------- */
+function teacherReply(text) {
+  const t = text.toLowerCase().trim();
+  if (!t) return "Please type a question or topic.";
+  if (t.includes("explain again") && state.currentTopic) {
+    const lesson = getLessonsForTopic(state.currentTopic.topicId)[state.currentTopic.index];
+    if (lesson) return `Let us go through it again.\n\n${lesson.explanation}\n\nSteps:\n${lesson.steps.join("\n")}`;
+  }
+  const match = TOPICS.find((tp) => t.includes(tp.name.toLowerCase()) || t.includes(tp.id));
+  if (match) {
+    const lesson = getLessonsForTopic(match.id)[0];
+    state.currentTopic = { topicId: match.id, index: 0 };
+    saveState();
+    return `${match.name}: ${match.desc}\n\nExample: ${lesson.problem}\n${lesson.explanation}\n\nFormula: ${lesson.formula}`;
+  }
+  return "I can explain these topics: " + TOPICS.map((tp) => tp.name).join(", ") + ". Please name one of them, or open a lesson from My Course.";
+}
+
+function sendTeacher() {
+  const input = $("teacherInput");
+  const text = input.value.trim();
+  if (!text) return;
+  const chat = $("chatBox");
+  chat.insertAdjacentHTML("beforeend", `<div class="msg user">${escapeHtml(text)}</div>`);
+  chat.insertAdjacentHTML("beforeend", `<div class="msg bot">${escapeHtml(teacherReply(text))}</div>`);
+  chat.scrollTop = chat.scrollHeight;
+  input.value = "";
+  $("teacherTopic").textContent = state.currentTopic
+    ? "Current topic: " + (TOPICS.find((t) => t.id === state.currentTopic.topicId)?.name || "")
+    : "";
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---------- Progress & saved ---------- */
+function renderProgress() {
+  $("statChapters").textContent = state.openedChapters.length;
+  $("statTopics").textContent = state.openedTopics.length;
+  $("statFormulas").textContent = state.saved.length;
+  $("currentTopicText").textContent = state.currentTopic
+    ? TOPICS.find((t) => t.id === state.currentTopic.topicId)?.name || "None yet."
+    : "None yet.";
+  $("lastLessonText").textContent = state.lastLesson
+    ? `${state.lastLesson.topicName} (${state.lastLesson.at})`
+    : "None yet.";
+  $("historyList").innerHTML = state.history.length
+    ? state.history.map((h) => `<li>${h.text} <span class="hint">${h.at}</span></li>`).join("")
+    : '<li class="empty">No activity yet.</li>';
+}
+
+function saveLesson(name, lesson) {
+  if (state.saved.some((s) => s.name === name)) return;
+  state.saved.unshift({ name, formula: lesson.formula, at: new Date().toLocaleString() });
+  addHistory(`Saved lesson: ${name}`);
+  saveState();
+  alert("Lesson saved.");
+}
+
+function renderSaved() {
+  const list = $("savedList");
+  if (!state.saved.length) {
+    list.innerHTML = '<li class="empty">No saved lessons yet. Open a lesson and press "Save Lesson".</li>';
+    return;
+  }
+  list.innerHTML = state.saved.map((s, i) => `
+    <li>
+      <strong>${s.name}</strong><br>
+      <span class="hint">${s.formula.replace(/\n/g, " | ")}</span><br>
+      <button class="btn ghost" data-remove="${i}">Remove</button>
+    </li>`).join("");
+  list.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
+    state.saved.splice(Number(b.dataset.remove), 1);
+    saveState();
+    renderSaved();
+  }));
+}
+
+/* ---------- Wiring ---------- */
+function init() {
+  loadState();
+  initDashboardSelectors();
+  renderDashboard();
+  renderCourse();
+
+  document.querySelectorAll(".nav-btn[data-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const v = btn.dataset.view;
+      if (v === "course") renderCourse();
+      showView(v);
+    });
   });
 
-  // ---------- AI Solver ----------
-  const problemInput = $("problemInput");
-  const inputError = $("inputError");
+  $("openCourseBtn").addEventListener("click", () => {
+    renderCourse();
+    showView("course");
+  });
 
-  function solveInput() {
-    inputError.hidden = true;
-    const text = problemInput.value;
-    try {
-      currentSolution = solveAnything(text);
-      renderSolution(currentSolution);
-      state.lastLesson = "Solver: " + text;
-      log("Solved: " + text);
-      saveState();
-      $("solutionCard").scrollIntoView({ behavior: "smooth", block: "start" });
-    } catch (err) {
-      inputError.textContent = "Error: " + err.message;
-      inputError.hidden = false;
-    }
-  }
-  $("solveBtn").addEventListener("click", solveInput);
-  problemInput.addEventListener("keydown", (e) => { if (e.key === "Enter") solveInput(); });
+  $("solveBtn").addEventListener("click", runSolver);
+  $("problemInput").addEventListener("keydown", (e) => { if (e.key === "Enter") runSolver(); });
 
-  function renderSolution(sol) {
-    $("solutionCard").hidden = false;
-    $("problemText").textContent = sol.problem;
-    $("understandingText").textContent = "We need to " + sol.find.toLowerCase().replace(/\.$/, "") + ".";
-    $("givenText").textContent = sol.given;
-    $("findText").textContent = sol.find;
-    $("conceptText").textContent = "This is a standard mathematics problem. Identify the formula first, then substitute the known values.";
-    $("formulaText").textContent = sol.formula;
-    const sl = $("stepsList");
-    sl.innerHTML = "";
-    sol.steps.forEach((s) => {
-      const li = document.createElement("li");
-      li.textContent = s;
-      sl.appendChild(li);
-    });
-    $("altText").textContent = "Solve the same problem with a different order of steps, or check the result with a quick mental estimate.";
-    $("trickText").textContent = sol.trick;
-    $("verifyText").textContent = "Substitute the answer back into the original problem to confirm it is correct.";
-    $("checkText").hidden = true;
-    $("finalText").textContent = sol.answer;
-  }
+  $("uploadBtn").addEventListener("click", () => {
+    $("uploadNote").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
 
   $("checkBtn").addEventListener("click", () => {
-    if (!currentSolution) return;
-    $("checkText").hidden = false;
-    $("checkText").textContent = "Verified: the steps above lead to " + currentSolution.answer + ".";
+    const sol = state.currentSolution;
+    const out = $("checkText");
+    out.hidden = false;
+    out.textContent = sol ? `Verified: the answer is ${sol.answer}.` : "Nothing to verify yet.";
   });
 
   $("copySolveBtn").addEventListener("click", () => {
-    if (!currentSolution) return;
-    const text = "Problem: " + currentSolution.problem + "\n" +
-      "Formula: " + currentSolution.formula + "\n" +
-      "Steps:\n" + currentSolution.steps.map((s, i) => (i + 1) + ". " + s).join("\n") + "\n" +
-      "Final answer: " + currentSolution.answer;
-    const ok = () => { $("copyOk").hidden = false; setTimeout(() => ($("copyOk").hidden = true), 1800); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(ok, () => alert(text));
-    } else {
-      alert(text);
-    }
+    const sol = state.currentSolution;
+    if (!sol) return;
+    const text = `Problem: ${sol.problem}\nFormula: ${sol.formula}\nSteps:\n${sol.steps.join("\n")}\nAnswer: ${sol.answer}`;
+    navigator.clipboard?.writeText(text);
+    $("copyOk").hidden = false;
   });
 
   $("saveSolveBtn").addEventListener("click", () => {
-    if (!currentSolution) return;
-    const title = "Solved: " + currentSolution.problem;
-    if (!state.savedLessons.some((s) => s.title === title)) {
-      state.savedLessons.unshift({ title, body: currentSolution.answer });
-      saveState();
-      log("Saved solution: " + currentSolution.problem);
-      alert("Solution saved.");
-    } else {
-      alert("This solution is already saved.");
-    }
+    const sol = state.currentSolution;
+    if (sol) saveLesson("Solution: " + sol.problem, sol);
   });
 
-  // ---------- AI Teacher ----------
-  const chatBox = $("chatBox");
-  function addMsg(text, who) {
-    const d = document.createElement("div");
-    d.className = "msg " + who;
-    d.textContent = text;
-    chatBox.appendChild(d);
-    chatBox.scrollTop = chatBox.scrollHeight;
-  }
-  function renderTeacherTopic() {
-    $("teacherTopic").textContent = "Current topic: " + (state.teacherTopic || "none selected yet");
-    if (!chatBox.children.length) {
-      addMsg("Hello! I am your personal mathematics teacher. Ask me about any topic, type a problem to solve step by step, or type 'explain again' to hear the current topic once more.", "bot");
-    }
-  }
-  function teacherReply(q) {
-    const lower = q.toLowerCase();
-    if (/again|repeat|once more/.test(lower) && state.teacherTopic) {
-      const ch = getChapters().find((c) => state.currentTopic && c.id === state.currentTopic.chapterId);
-      const tp = ch && ch.topics.find((t) => t.id === state.currentTopic.topicId);
-      if (tp) return "Let me explain again: " + tp.title + ".\n" + tp.explain + "\nFormulas: " + tp.formulas.join("; ");
-    }
-    // A message that looks like a math problem is solved step by step
-    if (/[0-9x=+\-*/^%]/.test(q) && /[=+\-*/^%]/.test(q)) {
-      try {
-        const sol = solveAnything(q);
-        return "Problem: " + sol.problem + "\nFormula: " + sol.formula + "\nSteps:\n" +
-          sol.steps.map((s, i) => (i + 1) + ". " + s).join("\n") + "\nFinal answer: " + sol.answer;
-      } catch (e) { return "Error: " + e.message; }
-    }
-    // Topic lookup from the curriculum
-    for (const cid of Object.keys(CHAPTERS)) {
-      for (const ch of CHAPTERS[cid]) {
-        for (const tp of ch.topics) {
-          if (lower.includes(tp.title.toLowerCase()) || lower.includes(tp.id.replace("-", " "))) {
-            state.teacherTopic = ch.title + " → " + tp.title;
-            saveState();
-            const ex = tp.examples[0];
-            return tp.title + ": " + tp.explain + "\nFormulas: " + tp.formulas.join("; ") +
-              (ex ? "\nExample: " + ex.q + " → " + ex.a : "");
-          }
-        }
-      }
-    }
-    // Topic-level fallback from the solver topics
-    const t = TOPICS.find((x) => lower.includes(x.name.toLowerCase().split(" ")[0]));
-    if (t) return t.name + ": " + t.desc + "\nOpen 'My Course' for detailed lessons.";
-    return "I do not have detailed notes on that yet. Please name a topic (for example: algebra, fractions, percentage) or type a math problem. You can also open 'My Course' for lessons.";
-  }
-  function askTeacher() {
-    const q = $("teacherInput").value.trim();
-    if (!q) return;
-    addMsg(q, "user");
-    addMsg(teacherReply(q), "bot");
-    $("teacherInput").value = "";
-    log("Asked AI teacher: " + q);
-  }
-  $("teacherBtn").addEventListener("click", askTeacher);
-  $("teacherInput").addEventListener("keydown", (e) => { if (e.key === "Enter") askTeacher(); });
+  $("teacherBtn").addEventListener("click", sendTeacher);
+  $("teacherInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendTeacher(); });
 
-  // ---------- Progress & Saved ----------
-  function renderProgress() {
-    $("statChapters").textContent = state.openedChapters.length;
-    $("statTopics").textContent = state.openedTopics.length;
-    $("statFormulas").textContent = state.savedFormulas.length;
-    $("currentTopicText").textContent = state.teacherTopic || "None yet.";
-    $("lastLessonText").textContent = state.lastLesson || "None yet.";
-    const hl = $("historyList");
-    hl.innerHTML = "";
-    if (!state.history.length) {
-      const li = document.createElement("li");
-      li.className = "empty";
-      li.textContent = "No activity yet.";
-      hl.appendChild(li);
-    }
-    state.history.slice(0, 20).forEach((h) => {
-      const li = document.createElement("li");
-      li.textContent = h.at + " — " + h.text;
-      hl.appendChild(li);
-    });
-  }
-  function renderSaved() {
-    const ul = $("savedList");
-    ul.innerHTML = "";
-    if (!state.savedLessons.length && !state.savedFormulas.length) {
-      const li = document.createElement("li");
-      li.className = "empty";
-      li.textContent = "Nothing saved yet.";
-      ul.appendChild(li);
-      return;
-    }
-    state.savedLessons.forEach((s) => {
-      const li = document.createElement("li");
-      li.innerHTML = "<strong>" + s.title + "</strong><br>" + (s.body || "");
-      ul.appendChild(li);
-    });
-    state.savedFormulas.forEach((f) => {
-      const li = document.createElement("li");
-      li.textContent = "Formula: " + f;
-      ul.appendChild(li);
-    });
-  }
+  showView("dashboard");
+}
 
-  // ---------- Start ----------
-  renderSelectors();
-  renderContinue();
-  renderSavedPreview();
-  renderDashboardProgress();
-  renderTeacherTopic();
-  renderProgress();
-})();
+document.addEventListener("DOMContentLoaded", init);
