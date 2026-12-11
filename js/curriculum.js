@@ -6,7 +6,8 @@
   Each class has its OWN chapters. Content is original sample material.
   These are sample chapter structures; always adapt them to the selected
   education board and textbook. They are not an official syllabus.
-  Admin edits are stored in localStorage and merged over these defaults.
+  Admin edits are stored in localStorage (CURRICULUM_STORE_KEY) and merged
+  over these defaults.
 */
 
 const CLASSES = [
@@ -36,12 +37,11 @@ const BOARDS = [
 const CURRICULUM_STORE_KEY = "mgp_curriculum_v1";
 
 /*
-  Curriculum tree.
   CURRICULUM[classId] = [ chapter, chapter, chapter ]
   chapter = { id, name, icon, intro, objectives[], definitions[], formulas[],
-              topics: [ { id, name, lessonIds... } ], summary, lessonRef }
-  Topic lessons and MCQs live in js/lesson-data.js and js/mcq-bank.js,
-  keyed by chapter id, so the class-to-chapter link is always explicit.
+              topics: [ { id, name } ], summary }
+  Lessons live in js/lesson-data.js (LESSON_DATA, keyed by topic id).
+  MCQs live in js/chapter-mcq.js (CHAPTER_MCQS, keyed by chapter id).
 */
 const CURRICULUM = {
   class1: [
@@ -339,9 +339,6 @@ const CURRICULUM = {
   ]
 };
 
-/* Lessons: keyed by topic id. Each lesson uses the 7-part teaching format. */
-const LESSON_DATA = {};
-
 /* ---------- Admin overrides (localStorage) ---------- */
 function loadCurriculumOverrides() {
   try {
@@ -354,44 +351,46 @@ function saveCurriculumOverrides(data) {
   try { localStorage.setItem(CURRICULUM_STORE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
 }
 
-/* Returns the effective curriculum (defaults merged with admin changes). */
+/* Effective curriculum: defaults merged with admin changes. */
 function getCurriculum() {
   const o = loadCurriculumOverrides();
-  if (!o) return CURRICULUM;
-  if (o.curriculum) return o.curriculum;
+  if (o && o.curriculum) return o.curriculum;
   return CURRICULUM;
 }
 
-/* Returns the chapters (exactly 3 by default) for a class id. */
+/* Effective chapter list for a class id. Never returns other classes' chapters. */
 function getChaptersForClass(classId) {
   return (getCurriculum()[classId] || []).slice();
 }
 
-/* Returns one chapter object by id, and the class it belongs to. */
+/* Find a chapter by id and the class it belongs to. */
 function findChapter(chapterId) {
   const cur = getCurriculum();
   for (const classId of Object.keys(cur)) {
-    const ch = cur[classId].find((c) => c.id === chapterId);
+    const ch = (cur[classId] || []).find((c) => c.id === chapterId);
     if (ch) return { classId, chapter: ch };
   }
   return null;
 }
 
-/* Returns the topics of a chapter. */
+/* Topics of a chapter. */
 function getTopicsForChapter(chapterId) {
   const found = findChapter(chapterId);
-  return found ? found.chapter.topics.slice() : [];
+  return found ? (found.chapter.topics || []).slice() : [];
 }
 
-/* Returns the lessons for a topic id (from lesson-data). */
+/* Lessons for a topic id: admin override first, then built-in LESSON_DATA. */
 function getLessonsForTopic(topicId) {
   const ov = loadCurriculumOverrides();
   if (ov && ov.lessons && ov.lessons[topicId]) return ov.lessons[topicId];
-  return LESSON_DATA[topicId] || [];
+  if (typeof LESSON_DATA !== "undefined" && LESSON_DATA[topicId]) return LESSON_DATA[topicId];
+  return [];
 }
 
-/* Returns the chapter-wise MCQ set for a chapter id (easy/medium/advanced). */
+/* Chapter-wise MCQ set: { easy: [], medium: [], advanced: [] }. */
 function getChapterMcqs(chapterId) {
+  const ov = loadCurriculumOverrides();
+  if (ov && ov.chapterMcqs && ov.chapterMcqs[chapterId]) return ov.chapterMcqs[chapterId];
   if (typeof CHAPTER_MCQS !== "undefined" && CHAPTER_MCQS[chapterId]) return CHAPTER_MCQS[chapterId];
   return { easy: [], medium: [], advanced: [] };
 }

@@ -43,7 +43,7 @@
       <div class="card welcome">
         <div>
           <h2 id="welcomeTitle">Welcome to MATH GENIUS PRO</h2>
-          <p>Your personal mathematics teacher, available 24/7. Learn step by step, from the basics to advanced topics.</p>
+          <p>Your personal mathematics teacher, available 24/7. Select a class, pick a chapter, then open a topic.</p>
         </div>
         <div class="welcome-art">∑ ∫ π √ ∞</div>
       </div>
@@ -83,24 +83,72 @@
       </div>
     </section>
 
-    <!-- COURSE VIEW -->
+    <!-- COURSE VIEW: chapters -> topics -> lesson -->
     <section class="view" id="view-course">
       <div class="card">
         <h2 id="courseTitle">My Mathematics Course</h2>
         <p class="hint" id="courseSub"></p>
-        <h3>Choose Your Chapter</h3>
-        <div class="chapter-list" id="chapterList"></div>
-      </div>
-      <div class="card" id="topicCard" hidden>
-        <div class="topic-head">
-          <h3 id="topicTitle"></h3>
-          <button class="btn ghost" id="saveTopicBtn">Save Lesson</button>
+        <div class="crumbs" id="crumbs"></div>
+
+        <!-- Step 2 & 3: chapters for the selected class -->
+        <div id="chapterPanel">
+          <h3>Choose Your Chapter</h3>
+          <div class="chapter-list" id="chapterList"></div>
         </div>
-        <p id="topicExplain"></p>
-        <h4>Mathematical Formulas</h4>
-        <ul id="topicFormulas" class="formulas"></ul>
-        <h4>Solved Examples (Step-by-Step)</h4>
-        <div id="topicExamples"></div>
+
+        <!-- Step 4 & 5: topics inside the selected chapter -->
+        <div id="topicPanel" hidden>
+          <div class="topic-head">
+            <h3 id="chapterTitle"></h3>
+            <div class="solver-actions">
+              <button class="btn ghost" id="backToChaptersBtn" type="button">Back to Chapters</button>
+              <button class="btn ghost" id="chapterMcqBtn" type="button">Chapter MCQs (optional)</button>
+            </div>
+          </div>
+          <p class="hint" id="chapterIntro"></p>
+          <div class="grid-2">
+            <div>
+              <h4>Learning Objectives</h4>
+              <ul class="list" id="chapterObjectives"></ul>
+            </div>
+            <div>
+              <h4>Important Definitions</h4>
+              <ul class="list" id="chapterDefinitions"></ul>
+            </div>
+          </div>
+          <h4>Chapter Formulas</h4>
+          <ul id="chapterFormulas" class="formulas"></ul>
+          <h4>Topics</h4>
+          <div id="topicList"></div>
+          <div class="chapter-summary">
+            <h4>Chapter Summary</h4>
+            <p id="chapterSummary" class="hint"></p>
+          </div>
+        </div>
+
+        <!-- Step 6: complete lesson -->
+        <div id="lessonPanel" hidden>
+          <div class="topic-head">
+            <h3 id="lessonTitle"></h3>
+            <div class="solver-actions">
+              <button class="btn ghost" id="backToTopicsBtn" type="button">Back to Topics</button>
+              <button class="btn ghost" id="saveTopicBtn" type="button">Save Lesson</button>
+            </div>
+          </div>
+          <h4>Chapter Introduction</h4>
+          <p id="lessonIntro" class="hint"></p>
+          <h4>Easy Explanation</h4>
+          <p id="topicExplain"></p>
+          <h4>Mathematical Formulas</h4>
+          <ul id="topicFormulas" class="formulas"></ul>
+          <h4>Step-by-Step Solved Examples</h4>
+          <div id="topicExamples"></div>
+          <h4>Advanced Example</h4>
+          <div id="advancedExample"></div>
+          <div class="solver-actions">
+            <button class="btn primary" id="lessonMcqBtn" type="button">Practise MCQs for this chapter (optional)</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -259,9 +307,10 @@
     </section>
   </main>
 
-  <footer class="footer">MATH GENIUS PRO &middot; Learn Mathematics The Smart Way &middot; Practice and understanding make mathematics easy.</footer>
+  <footer class="footer">MATH GENIUS PRO &middot; Learn Mathematics The Smart Way &middot; Practice and understanding make mathematics easy. <a href="admin.html" class="footer-link">Admin Panel</a></footer>
 
   <script src="js/solver.js"></script>
+  <script src="js/lesson-data.js"></script>
   <script src="js/curriculum.js"></script>
   <script src="js/app.js"></script>
   <script src="js/mcq-bank.js"></script>
